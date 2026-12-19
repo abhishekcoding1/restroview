@@ -1,0 +1,24 @@
+# Dependencies
+/node_modules/
+
+# Build output and local state
+/dist/
+/.vinext/
+/.wrangler/
+/.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local secrets
+.env*
+.dev.vars*
+*.pem
+
+# Logs and OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor / tool caches
+/.impeccable/
+/.vscode/

@@ -1,0 +1,12 @@
+import { redirect } from "next/navigation";
+import { requireUser } from "../auth";
+import AdminScreen from "./screen";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Super Admin | TableTap" };
+
+export default async function Page() {
+  const user = await requireUser();
+  if (!user.isAdmin) redirect("/dashboard");
+  return <AdminScreen name={user.name} email={user.email} />;
+}

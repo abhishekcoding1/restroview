@@ -1,0 +1,102 @@
+import { db, type User } from "./auth";
+import { startOfDayIST, startOfMonthIST, type Bill, type Order, type Settings, type Shop } from "./model";
+
+export type ShopRow = {
+  id: string; owner_id: string; settings: string; version: number; access_status: string;
+  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number;
+};
+export type AccessState = "Pending" | "Active" | "Expired" | "Suspended" | "Rejected" | "Removed";
+export type BusinessSummary = {
+  id: string; name: string; ownerName: string; address: string; phone: string; email: string; status: AccessState;
+  expiryAt: number; monthlyFee: number; createdAt: number; note: string; role: string;
+};
+
+/** Every column except the (potentially large) logo. */
+export const SHOP_COLUMNS =
+  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, (s.logo <> '') AS has_logo";
+
+export const stateOf = (r: Pick<ShopRow, "access_status" | "expiry_at">, now = Date.now()): AccessState => {
+  switch (r.access_status) {
+    case "active": return r.expiry_at > now ? "Active" : "Expired";
+    case "suspended": return "Suspended";
+    case "rejected": return "Rejected";
+    case "removed": return "Removed";
+    default: return "Pending";
+  }
+};
+export const isActive = (r: Pick<ShopRow, "access_status" | "expiry_at">) => stateOf(r) === "Active";
+export function ensureActive(r: Pick<ShopRow, "access_status" | "expiry_at">) {
+  if (!isActive(r)) throw new Error("This restaurant is currently unavailable. Please contact the restaurant.");
+}
+
+export const parseSettings = (raw: string) => JSON.parse(raw) as Settings;
+export const logoUrl = (r: Pick<ShopRow, "id" | "version" | "has_logo">) => (r.has_logo ? `/api/logo?shop=${r.id}&v=${r.version}` : "");
+
+export async function getShop(id: string) {
+  return db().prepare(`SELECT ${SHOP_COLUMNS} FROM shops s WHERE s.id = ?`).bind(id).first<ShopRow>();
+}
+
+/** Restaurants the user owns or works at, with their role in each. */
+export async function myShops(user: User) {
+  const rows = await db()
+    .prepare(
+      `SELECT ${SHOP_COLUMNS}, CASE WHEN s.owner_id = ?1 THEN 'Owner' ELSE m.role END AS role
+       FROM shops s LEFT JOIN members m ON m.shop = s.id AND m.user_id = ?1
+       WHERE s.owner_id = ?1 OR m.user_id IS NOT NULL ORDER BY s.created_at DESC`,
+    )
+    .bind(user.id)
+    .all<ShopRow & { role: string }>();
+  return rows.results;
+}
+
+export function summarize(r: ShopRow, role: string, owner?: { email: string; phone: string }): BusinessSummary {
+  const s = parseSettings(r.settings);
+  const isOwner = role === "Owner";
+  return {
+    id: r.id, name: s.name, ownerName: s.ownerName, address: s.address, phone: owner?.phone || s.phone || "",
+    email: owner?.email ?? "", status: stateOf(r), expiryAt: r.expiry_at, monthlyFee: isOwner ? r.monthly_fee / 100 : 0,
+    createdAt: r.created_at, note: isOwner ? r.review_note : "", role,
+  };
+}
+
+type OrderRow = { id: string; table_id: string; session: string; items: string; status: string; note: string; created_at: number };
+type BillRow = { id: string; table_id: string; session: string; amount: number; status: string; method: string; claimed: number; created_at: number };
+
+export const toOrder = (r: OrderRow): Order => ({ id: r.id, table: r.table_id, session: r.session, items: JSON.parse(r.items), status: r.status, note: r.note, created: r.created_at });
+export const toBill = (r: BillRow): Bill => ({ id: r.id, table: r.table_id, session: r.session, amount: r.amount, status: r.status, method: r.method, claimed: r.claimed === 1, created: r.created_at });
+
+const DAY = 86400000;
+
+/** Assembles the full dashboard view of one restaurant. */
+export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & { role: string }> {
+  const now = Date.now();
+  const recent = now - DAY, week = now - 7 * DAY;
+  const [staff, orders, bills, loyalty, today, month] = await db().batch([
+    db().prepare("SELECT m.id, u.name, u.email, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ? ORDER BY u.name").bind(row.id),
+    db().prepare("SELECT * FROM orders WHERE shop = ? AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
+    db().prepare("SELECT * FROM bills WHERE shop = ? AND (created_at > ? OR (status <> 'Paid' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
+    db().prepare("SELECT customer, stamps FROM loyalty WHERE shop = ? ORDER BY stamps DESC LIMIT 500").bind(row.id),
+    db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, startOfDayIST(now)),
+    db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, startOfMonthIST(now)),
+  ]);
+  const t = today.results[0] as { total: number; n: number }, m = month.results[0] as { total: number; n: number };
+  return {
+    ...parseSettings(row.settings),
+    id: row.id,
+    role,
+    logo: logoUrl(row),
+    staff: staff.results as Shop["staff"],
+    orders: (orders.results as OrderRow[]).map(toOrder),
+    bills: (bills.results as BillRow[]).map(toBill),
+    loyalty: Object.fromEntries((loyalty.results as { customer: string; stamps: number }[]).map((l) => [l.customer, l.stamps])),
+    stats: { todayRevenue: t.total, todayBills: t.n, monthRevenue: m.total, monthBills: m.n },
+  };
+}
+
+/** End of the given YYYY-MM-DD date in India (IST), as epoch ms; NaN if invalid. */
+export const dayEndIndia = (date: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const end = Date.parse(date + "T23:59:59.999+05:30");
+  const formatted = Number.isFinite(end) ? new Date(end + 19800000).toISOString().slice(0, 10) : "";
+  return formatted === date ? end : NaN;
+};

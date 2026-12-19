@@ -1,0 +1,322 @@
+import {
+  clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
+} from "../../auth";
+import { ensureActive, getShop, isActive, loadWorkspace, logoUrl, myShops, parseSettings, toBill, toOrder, type ShopRow } from "../../business-access";
+import { amount, ORDER_STATUSES, STAFF_ROLES, uid, type Settings, type Table } from "../../model";
+
+export const dynamic = "force-dynamic";
+
+class UserError extends Error {}
+const fail = (message: string): never => { throw new UserError(message); };
+const VISIT_WINDOW = 6 * 60 * 60 * 1000; // diners at the same table within 6h share one bill
+
+/* ---------- customer (public, via table QR token) ---------- */
+
+async function lookup(token: string) {
+  const link = await db().prepare("SELECT shop FROM table_links WHERE token = ?").bind(token.slice(0, 40)).first<{ shop: string }>();
+  if (!link) fail("This table link is invalid.");
+  const row = (await getShop(link!.shop)) ?? fail("Restaurant not found.");
+  ensureActive(row);
+  const settings = parseSettings(row.settings);
+  const table = settings.tables.find((t) => t.token === token) ?? fail("This table is no longer available.");
+  return { row, settings, table };
+}
+
+/** Joins an open visit at the table if one exists, so the whole table shares one bill. */
+async function resolveSession(shop: string, table: Table, session: string) {
+  const own = await db()
+    .prepare("SELECT 1 FROM orders WHERE shop = ?1 AND table_id = ?2 AND session = ?3 UNION SELECT 1 FROM bills WHERE shop = ?1 AND table_id = ?2 AND session = ?3 LIMIT 1")
+    .bind(shop, table.id, session).first();
+  if (own) return session;
+  const open = await db()
+    .prepare(
+      `SELECT o.session FROM orders o WHERE o.shop = ? AND o.table_id = ? AND o.created_at > ?
+       AND NOT EXISTS (SELECT 1 FROM bills b WHERE b.shop = o.shop AND b.table_id = o.table_id AND b.session = o.session AND b.status = 'Paid')
+       ORDER BY o.created_at DESC LIMIT 1`,
+    )
+    .bind(shop, table.id, Date.now() - VISIT_WINDOW).first<{ session: string }>();
+  return open?.session ?? session;
+}
+
+async function visit(shop: string, table: Table, session: string) {
+  const [orders, bills] = await db().batch([
+    db().prepare("SELECT * FROM orders WHERE shop = ? AND table_id = ? AND session = ? ORDER BY created_at").bind(shop, table.id, session),
+    db().prepare("SELECT * FROM bills WHERE shop = ? AND table_id = ? AND session = ?").bind(shop, table.id, session),
+  ]);
+  return { orders: (orders.results as Parameters<typeof toOrder>[0][]).map(toOrder), bills: (bills.results as Parameters<typeof toBill>[0][]).map(toBill) };
+}
+
+async function publicView(row: ShopRow, s: Settings, table: Table, session: string) {
+  return {
+    session, id: row.id, name: s.name, logo: logoUrl(row), accent: s.accent, address: s.address, upi: s.upi, tax: s.tax,
+    rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
+    table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
+  };
+}
+
+const mobile = (v: unknown) => {
+  const digits = String(v ?? "").replace(/\D/g, "").slice(-10);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : fail("Enter a valid 10-digit mobile number.");
+};
+
+async function customerAction(p: Record<string, unknown>) {
+  const { row, settings, table } = await lookup(clean(p.token, 40));
+  const session = await resolveSession(row.id, table, clean(p.session, 80));
+  if (session.length < 16) fail("Invalid session. Please rescan the QR code.");
+  const { orders, bills } = await visit(row.id, table, session);
+  const bill = bills[0];
+  const now = Date.now();
+
+  switch (p.action) {
+    case "order": {
+      if (bill) fail("The bill for this visit has already been requested.");
+      const items = Array.isArray(p.items) ? p.items : [];
+      if (!items.length || items.length > 50) fail("Please choose items from the menu.");
+      const lines = items.map((i: { id?: unknown; qty?: unknown }) => {
+        const m = settings.menu.find((x) => x.id === i.id && x.available);
+        const qty = Number(i.qty);
+        if (!m || !Number.isInteger(qty) || qty < 1 || qty > 30) fail("One of the items is no longer available.");
+        return { id: m!.id, name: m!.name, qty, price: m!.price };
+      });
+      await db().prepare("INSERT INTO orders (id, shop, table_id, session, items, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(uid(), row.id, table.id, session, JSON.stringify(lines), clean(p.note, 300), now).run();
+      break;
+    }
+    case "bill":
+      if (!bill) {
+        if (!orders.length) fail("Place an order before requesting the bill.");
+        await db().prepare("INSERT INTO bills (id, shop, table_id, session, amount, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+          .bind(uid(), row.id, table.id, session, amount(settings.tax, orders), now).run();
+      }
+      break;
+    case "payment":
+      if (!bill || bill.status === "Paid") fail("This bill is not awaiting payment.");
+      await db().prepare("UPDATE bills SET status = 'Verification', method = ? WHERE id = ? AND status <> 'Paid'").bind(clean(p.method, 30) || "UPI", bill.id).run();
+      break;
+    case "stamp": {
+      const customer = mobile(p.customer);
+      const claim = await db().prepare("UPDATE bills SET claimed = 1 WHERE id = ? AND status = 'Paid' AND claimed = 0").bind(bill?.id ?? "").run();
+      if (!claim.meta.changes) fail("A visit stamp can be claimed once, after payment is confirmed.");
+      const res = await db()
+        .prepare("INSERT INTO loyalty (shop, customer, stamps) VALUES (?, ?, 1) ON CONFLICT (shop, customer) DO UPDATE SET stamps = stamps + 1 RETURNING stamps")
+        .bind(row.id, customer).first<{ stamps: number }>();
+      return { shop: await publicView(row, settings, table, session), stamps: res?.stamps ?? 1 };
+    }
+    case "loyalty": {
+      const res = await db().prepare("SELECT stamps FROM loyalty WHERE shop = ? AND customer = ?").bind(row.id, mobile(p.customer)).first<{ stamps: number }>();
+      return { stamps: res?.stamps ?? 0 };
+    }
+    default:
+      fail("Unknown action.");
+  }
+  return publicView(row, settings, table, session);
+}
+
+/* ---------- staff and owner ---------- */
+
+async function roleIn(row: ShopRow, user: User) {
+  if (row.owner_id === user.id) return "Owner";
+  const m = await db().prepare("SELECT role FROM members WHERE shop = ? AND user_id = ?").bind(row.id, user.id).first<{ role: string }>();
+  return m?.role ?? fail("You do not have access to this restaurant.");
+}
+
+type Change = { logo?: string; after?: D1PreparedStatement[]; result?: Record<string, unknown> };
+
+/** Applies an edit to the shop settings with optimistic locking, retrying on concurrent edits. */
+async function editSettings(id: string, edit: (s: Settings) => Change | Promise<Change>) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const row = (await getShop(id)) ?? fail("Restaurant not found.");
+    ensureActive(row);
+    const settings = parseSettings(row.settings);
+    const change = await edit(settings);
+    const update = change.logo === undefined
+      ? db().prepare("UPDATE shops SET settings = ?, version = version + 1 WHERE id = ? AND version = ?").bind(JSON.stringify(settings), id, row.version)
+      : db().prepare("UPDATE shops SET settings = ?, logo = ?, version = version + 1 WHERE id = ? AND version = ?").bind(JSON.stringify(settings), change.logo, id, row.version);
+    const res = await update.run();
+    if (res.meta.changes) {
+      if (change.after?.length) await db().batch(change.after);
+      return change.result;
+    }
+  }
+  fail("Someone else is editing this restaurant. Please try again.");
+}
+
+const num = (v: unknown, min: number, max: number, fallback: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+
+async function staffAction(p: Record<string, unknown>, user: User) {
+  const row = (await getShop(clean(p.shop, 40))) ?? fail("Restaurant not found.");
+  ensureActive(row);
+  const role = await roleIn(row, user);
+  const id = clean(p.id, 40);
+  let extra: Record<string, unknown> | undefined;
+
+  if (p.action === "status") {
+    if (!ORDER_STATUSES.includes(p.status as never)) fail("Invalid order status.");
+    await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ?").bind(p.status, id, row.id).run();
+  } else if (p.action === "confirm") {
+    if (!["Owner", "Manager", "Cashier"].includes(role)) fail("Only the owner, a manager or a cashier can confirm payments.");
+    await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
+  } else {
+    if (role !== "Owner") fail("Only the restaurant owner can change this.");
+    extra = await ownerAction(p, row, user, id);
+  }
+  const fresh = (await getShop(row.id))!;
+  return { ...(await loadWorkspace(fresh, role)), ...extra };
+}
+
+async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string) {
+  switch (p.action) {
+    case "branding":
+      return editSettings(row.id, (s) => {
+        s.name = clean(p.name) || s.name;
+        s.ownerName = clean(p.ownerName);
+        s.address = clean(p.address, 200);
+        s.phone = clean(p.phone, 20);
+        s.upi = clean(p.upi, 100);
+        if (/^#[0-9a-f]{6}$/i.test(String(p.accent))) s.accent = String(p.accent);
+        s.tax = num(p.tax, 0, 30, 0);
+        s.rewardVisits = Math.floor(num(p.rewardVisits, 1, 50, 10));
+        s.rewardDiscount = num(p.rewardDiscount, 0, 100, 20);
+        const logo = typeof p.logo === "string" ? p.logo : undefined;
+        if (logo === "") return { logo: "" };
+        if (logo?.startsWith("data:")) {
+          if (logo.length > 250000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
+          return { logo };
+        }
+        return {};
+      });
+
+    case "addTable":
+      return editSettings(row.id, (s) => {
+        const name = clean(p.name, 40);
+        if (!name || s.tables.some((t) => t.name.toLowerCase() === name.toLowerCase())) fail("Enter a unique table name.");
+        if (s.tables.length >= 200) fail("You can add up to 200 tables.");
+        const table = { id: uid(), name, seats: Math.floor(num(p.seats, 1, 50, 2)), token: uid() };
+        s.tables.push(table);
+        return { after: [db().prepare("INSERT INTO table_links (token, shop) VALUES (?, ?)").bind(table.token, row.id)] };
+      });
+
+    case "removeTable":
+      return editSettings(row.id, (s) => {
+        const table = s.tables.find((t) => t.id === id) ?? fail("Table not found.");
+        s.tables = s.tables.filter((t) => t.id !== id);
+        return { after: [db().prepare("DELETE FROM table_links WHERE token = ? AND shop = ?").bind(table.token, row.id)] };
+      });
+
+    case "menu": {
+      const price = Number(p.price), name = clean(p.name);
+      if (!name || !Number.isFinite(price) || price < 0 || price > 100000) fail("Enter a valid item name and price.");
+      return editSettings(row.id, (s) => {
+        const item = {
+          id: id || uid(), name, category: clean(p.category, 40) || "Other", price: Math.round(price * 100) / 100,
+          description: clean(p.description, 200), available: p.available !== false, emoji: clean(p.emoji, 8) || "🍽️",
+        };
+        const i = s.menu.findIndex((x) => x.id === item.id);
+        if (i >= 0) s.menu[i] = item;
+        else if (s.menu.length >= 500) fail("You can add up to 500 menu items.");
+        else s.menu.push(item);
+        return {};
+      });
+    }
+
+    case "toggleMenu":
+      return editSettings(row.id, (s) => {
+        const m = s.menu.find((x) => x.id === id);
+        if (m) m.available = !m.available;
+        return {};
+      });
+
+    case "deleteMenu":
+      return editSettings(row.id, (s) => {
+        s.menu = s.menu.filter((x) => x.id !== id);
+        return {};
+      });
+
+    case "addStaff": {
+      const email = normalizeEmail(p.email), name = clean(p.name), role = String(p.role);
+      if (!name || !validEmail(email) || !STAFF_ROLES.includes(role as never)) fail("Enter the staff member's name, a valid email and a role.");
+      if (email === owner.email) fail("You are already the owner of this restaurant.");
+      const existing = await db().prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: string }>();
+      let userId = existing?.id, password: string | undefined;
+      const statements: D1PreparedStatement[] = [];
+      if (!userId) {
+        password = String(p.password ?? "") || temporaryPassword();
+        if (!validPassword(password)) fail("Staff password must be at least 8 characters.");
+        userId = uid();
+        statements.push(
+          db().prepare("INSERT INTO users (id, email, name, password_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .bind(userId, email, name, await hashPassword(password), owner.id, Date.now()),
+        );
+      }
+      statements.push(db().prepare("INSERT INTO members (id, shop, user_id, role) VALUES (?, ?, ?, ?) ON CONFLICT (shop, user_id) DO UPDATE SET role = excluded.role").bind(uid(), row.id, userId, role));
+      await db().batch(statements);
+      return password ? { credentials: { email, password } } : { notice: "Existing account added. They can sign in with their own password." };
+    }
+
+    case "removeStaff":
+      await db().prepare("DELETE FROM members WHERE id = ? AND shop = ?").bind(id, row.id).run();
+      return;
+
+    case "resetStaffPassword": {
+      // Owners may only reset accounts they created themselves, never independent accounts.
+      const member = await db()
+        .prepare("SELECT u.id, u.email FROM members m JOIN users u ON u.id = m.user_id WHERE m.id = ? AND m.shop = ? AND u.created_by = ? AND u.is_admin = 0")
+        .bind(id, row.id, owner.id).first<{ id: string; email: string }>();
+      if (!member) fail("This staff member manages their own account and must change the password themselves.");
+      const password = temporaryPassword();
+      await db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), member!.id).run();
+      await destroyAllSessions(member!.id);
+      return { credentials: { email: member!.email, password } };
+    }
+
+    case "redeem": {
+      const s = parseSettings(row.settings);
+      const res = await db().prepare("UPDATE loyalty SET stamps = stamps - ? WHERE shop = ? AND customer = ? AND stamps >= ?")
+        .bind(s.rewardVisits, row.id, clean(p.customer, 20), s.rewardVisits).run();
+      if (!res.meta.changes) fail("This customer does not have enough stamps yet.");
+      return;
+    }
+
+    default:
+      fail("Unknown action.");
+  }
+}
+
+/* ---------- handlers ---------- */
+
+const errorResponse = (e: unknown) =>
+  e instanceof UserError || (e instanceof Error && e.message.includes("currently unavailable"))
+    ? json({ error: (e as Error).message }, 400)
+    : (console.error(e), json({ error: "Something went wrong. Please try again." }, 500));
+
+export async function GET(req: Request) {
+  try {
+    const url = new URL(req.url), token = url.searchParams.get("table");
+    if (token) {
+      const { row, settings, table } = await lookup(token);
+      return json(await publicView(row, settings, table, await resolveSession(row.id, table, clean(url.searchParams.get("session"), 80))));
+    }
+    const user = await getUser();
+    if (!user) return json({ error: "Please sign in to open your workspace." }, 401);
+    const shops = (await myShops(user)).filter(isActive);
+    return json({ user: { name: user.name, email: user.email }, shops: await Promise.all(shops.map((r) => loadWorkspace(r, r.role))) });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+
+export async function POST(req: Request) {
+  if (!sameOrigin(req)) return json({ error: "Invalid request origin." }, 403);
+  try {
+    const p = (await req.json()) as Record<string, unknown>;
+    if (p.token) return json(await customerAction(p));
+    const user = await getUser();
+    if (!user) return json({ error: "Please sign in again." }, 401);
+    return json(await staffAction(p, user));
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
