@@ -1,5 +1,5 @@
 import { clean, db, getUser, json, sameOrigin } from "../../auth";
-import { myShops, summarize } from "../../business-access";
+import { defaultFeatures, myShops, summarize } from "../../business-access";
 import { makeSettings, uid } from "../../model";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +30,10 @@ export async function POST(req: Request) {
 
     const result = await db()
       .prepare(
-        `INSERT INTO shops (id, owner_id, settings, created_at)
-         SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ? AND access_status = 'pending')`,
+        `INSERT INTO shops (id, owner_id, settings, features, created_at)
+         SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ? AND access_status = 'pending')`,
       )
-      .bind(uid(), user.id, JSON.stringify(makeSettings(name, ownerName, address, user.phone)), Date.now(), user.id)
+      .bind(uid(), user.id, JSON.stringify(makeSettings(name, ownerName, address, user.phone)), await defaultFeatures(), Date.now(), user.id)
       .run();
     if (!result.meta.changes) return json({ error: "You already have an application awaiting review." }, 409);
     return json({ businesses: await list(user) }, 201);

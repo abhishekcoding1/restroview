@@ -11,9 +11,11 @@ TableTap is multi-restaurant: owners register, the platform **Super Admin** appr
 | **Customer** (no login) | Scan table QR → browse menu → order → request bill → pay via UPI → collect loyalty stamps with mobile number |
 | **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, tax, UPI) |
 | **Staff** | Kitchen / Waiter: live orders and tables. Cashier / Manager: also confirm payments |
-| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, activity log |
+| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, turn modules (QR ordering, billing, rewards, staff, branding) on or off per restaurant and set defaults for new sign-ups, activity log |
 
-Access is enforced on the server: an expired, suspended or removed restaurant loses its dashboard, staff access and customer ordering until it is renewed. Data is kept, so it can be restored.
+New owners pick a logo and theme at sign-up and can set up their dashboard straight away; guests can order once the Super Admin approves the restaurant.
+
+Access is enforced on the server: an expired, suspended or removed restaurant loses its dashboard, staff access and customer ordering until it is renewed, and modules turned off by the Super Admin are blocked for owners, staff and guests. Data is kept, so it can be restored.
 
 ## Tech stack
 

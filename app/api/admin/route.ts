@@ -1,6 +1,6 @@
 import { clean, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, temporaryPassword } from "../../auth";
-import { dayEndIndia, SHOP_COLUMNS, summarize, type ShopRow } from "../../business-access";
-import { uid } from "../../model";
+import { dayEndIndia, defaultFeatures, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "../../business-access";
+import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "../../model";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,15 @@ async function snapshot() {
     businesses: (shops.results as (ShopRow & { email: string; phone: string })[]).map((r) => summarize(r, "Owner", r)),
     payments: payments.results,
     events: events.results,
+    defaultFeatures: parseFeatures(await defaultFeatures()),
   };
+}
+
+/** "Turned on: Visit rewards · Turned off: Staff accounts" */
+function describeChange(before: Features, after: Features) {
+  const on = FEATURE_KEYS.filter((k) => !before[k] && after[k]).map((k) => FEATURE_INFO[k].name);
+  const off = FEATURE_KEYS.filter((k) => before[k] && !after[k]).map((k) => FEATURE_INFO[k].name);
+  return [on.length ? "Turned on: " + on.join(", ") : "", off.length ? "Turned off: " + off.join(", ") : ""].filter(Boolean).join(" · ");
 }
 
 async function requireAdmin() {
@@ -38,8 +46,27 @@ export async function POST(req: Request) {
   try {
     const p = (await req.json()) as Record<string, unknown>;
     const id = clean(p.id, 40), action = clean(p.action, 25), note = clean(p.note, 300), now = Date.now();
+
+    if (action === "defaultFeatures") {
+      await db().prepare("INSERT INTO platform_settings (key, value) VALUES ('default_features', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+        .bind(JSON.stringify(sanitizeFeatures(p.features))).run();
+      return json(await snapshot());
+    }
+
     const row = await db().prepare("SELECT * FROM shops WHERE id = ?").bind(id).first<ShopRow>();
     if (!row) return json({ error: "Business not found." }, 404);
+
+    if (action === "features") {
+      const before = parseFeatures(row.features), after = sanitizeFeatures(p.features);
+      const change = describeChange(before, after);
+      if (change) {
+        await db().batch([
+          db().prepare("UPDATE shops SET features = ?, version = version + 1 WHERE id = ?").bind(JSON.stringify(after), id),
+          db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) VALUES (?, ?, 'features updated', ?, ?, ?)").bind(uid(), id, now, change, admin.id),
+        ]);
+      }
+      return json(await snapshot());
+    }
 
     if (action === "resetPassword") {
       const owner = await db().prepare("SELECT id, email, is_admin FROM users WHERE id = ?").bind(row.owner_id).first<{ id: string; email: string; is_admin: number }>();

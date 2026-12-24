@@ -1,25 +1,41 @@
 import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "../../auth";
-import { ensureActive, getShop, isActive, loadWorkspace, logoUrl, myShops, parseSettings, toBill, toOrder, type ShopRow } from "../../business-access";
-import { amount, ORDER_STATUSES, STAFF_ROLES, uid, type Settings, type Table } from "../../model";
+import {
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, isValidLogo, loadWorkspace, logoUrl, myShops, parseSettings,
+  stateOf, toBill, toOrder, type ShopRow,
+} from "../../business-access";
+import { amount, DEFAULT_ACCENT, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "../../model";
 
 export const dynamic = "force-dynamic";
 
 class UserError extends Error {}
 const fail = (message: string): never => { throw new UserError(message); };
 const VISIT_WINDOW = 6 * 60 * 60 * 1000; // diners at the same table within 6h share one bill
+const UNAVAILABLE = "This restaurant is currently unavailable. Please contact TableTap.";
+
+/** Rejects actions for features the Super Admin has turned off for this restaurant. */
+const need = (on: boolean, feature: string) => { if (!on) fail(`${feature} is not enabled for this restaurant.`); };
 
 /* ---------- customer (public, via table QR token) ---------- */
 
+/**
+ * Resolves a table QR token. Customers can only use approved restaurants; the owner of a
+ * pending restaurant may open its menu as a preview while setting it up.
+ */
 async function lookup(token: string) {
   const link = await db().prepare("SELECT shop FROM table_links WHERE token = ?").bind(token.slice(0, 40)).first<{ shop: string }>();
   if (!link) fail("This table link is invalid.");
   const row = (await getShop(link!.shop)) ?? fail("Restaurant not found.");
-  ensureActive(row);
+  let preview = false;
+  if (!isActive(row)) {
+    const user = stateOf(row) === "Pending" ? await getUser() : null;
+    if (!user || user.id !== row.owner_id) ensureActive(row);
+    preview = true;
+  }
   const settings = parseSettings(row.settings);
   const table = settings.tables.find((t) => t.token === token) ?? fail("This table is no longer available.");
-  return { row, settings, table };
+  return { row, settings, table, preview };
 }
 
 /** Joins an open visit at the table if one exists, so the whole table shares one bill. */
@@ -46,10 +62,13 @@ async function visit(shop: string, table: Table, session: string) {
   return { orders: (orders.results as Parameters<typeof toOrder>[0][]).map(toOrder), bills: (bills.results as Parameters<typeof toBill>[0][]).map(toBill) };
 }
 
-async function publicView(row: ShopRow, s: Settings, table: Table, session: string) {
+async function publicView(row: ShopRow, s: Settings, table: Table, session: string, preview: boolean) {
+  const f = featuresOf(row);
   return {
-    session, id: row.id, name: s.name, logo: logoUrl(row), accent: s.accent, address: s.address, upi: s.upi, tax: s.tax,
+    session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
+    address: s.address, upi: f.billing ? s.upi : "", tax: s.tax,
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
+    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
   };
 }
@@ -60,12 +79,16 @@ const mobile = (v: unknown) => {
 };
 
 async function customerAction(p: Record<string, unknown>) {
-  const { row, settings, table } = await lookup(clean(p.token, 40));
+  const { row, settings, table, preview } = await lookup(clean(p.token, 40));
   const session = await resolveSession(row.id, table, clean(p.session, 80));
   if (session.length < 16) fail("Invalid session. Please rescan the QR code.");
   const { orders, bills } = await visit(row.id, table, session);
   const bill = bills[0];
   const now = Date.now();
+  const f = featuresOf(row);
+  if (p.action === "order") need(f.ordering, "Ordering");
+  else if (p.action === "bill" || p.action === "payment") need(f.billing, "Billing");
+  else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
 
   switch (p.action) {
     case "order": {
@@ -100,7 +123,7 @@ async function customerAction(p: Record<string, unknown>) {
       const res = await db()
         .prepare("INSERT INTO loyalty (shop, customer, stamps) VALUES (?, ?, 1) ON CONFLICT (shop, customer) DO UPDATE SET stamps = stamps + 1 RETURNING stamps")
         .bind(row.id, customer).first<{ stamps: number }>();
-      return { shop: await publicView(row, settings, table, session), stamps: res?.stamps ?? 1 };
+      return { shop: await publicView(row, settings, table, session, preview), stamps: res?.stamps ?? 1 };
     }
     case "loyalty": {
       const res = await db().prepare("SELECT stamps FROM loyalty WHERE shop = ? AND customer = ?").bind(row.id, mobile(p.customer)).first<{ stamps: number }>();
@@ -109,7 +132,7 @@ async function customerAction(p: Record<string, unknown>) {
     default:
       fail("Unknown action.");
   }
-  return publicView(row, settings, table, session);
+  return publicView(row, settings, table, session, preview);
 }
 
 /* ---------- staff and owner ---------- */
@@ -126,7 +149,7 @@ type Change = { logo?: string; after?: D1PreparedStatement[]; result?: Record<st
 async function editSettings(id: string, edit: (s: Settings) => Change | Promise<Change>) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = (await getShop(id)) ?? fail("Restaurant not found.");
-    ensureActive(row);
+    if (!canSetUp(row)) fail(UNAVAILABLE);
     const settings = parseSettings(row.settings);
     const change = await edit(settings);
     const update = change.logo === undefined
@@ -148,26 +171,31 @@ const num = (v: unknown, min: number, max: number, fallback: number) => {
 
 async function staffAction(p: Record<string, unknown>, user: User) {
   const row = (await getShop(clean(p.shop, 40))) ?? fail("Restaurant not found.");
-  ensureActive(row);
   const role = await roleIn(row, user);
+  if (!canOpen(row, role)) fail(role !== "Owner" && isActive(row) ? "Staff access is turned off for this restaurant." : UNAVAILABLE);
+  const features = featuresOf(row);
   const id = clean(p.id, 40);
   let extra: Record<string, unknown> | undefined;
 
   if (p.action === "status") {
+    need(features.ordering, "Ordering");
     if (!ORDER_STATUSES.includes(p.status as never)) fail("Invalid order status.");
     await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ?").bind(p.status, id, row.id).run();
   } else if (p.action === "confirm") {
+    need(features.billing, "Billing");
     if (!["Owner", "Manager", "Cashier"].includes(role)) fail("Only the owner, a manager or a cashier can confirm payments.");
     await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
   } else {
     if (role !== "Owner") fail("Only the restaurant owner can change this.");
-    extra = await ownerAction(p, row, user, id);
+    extra = await ownerAction(p, row, user, id, features);
   }
   const fresh = (await getShop(row.id))!;
   return { ...(await loadWorkspace(fresh, role)), ...extra };
 }
 
-async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string) {
+async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string, features: Features) {
+  if (["addStaff", "removeStaff", "resetStaffPassword"].includes(String(p.action))) need(features.staff, "Staff accounts");
+  if (p.action === "redeem") need(features.loyalty, "Visit rewards");
   switch (p.action) {
     case "branding":
       return editSettings(row.id, (s) => {
@@ -175,15 +203,18 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         s.ownerName = clean(p.ownerName);
         s.address = clean(p.address, 200);
         s.phone = clean(p.phone, 20);
-        s.upi = clean(p.upi, 100);
-        if (/^#[0-9a-f]{6}$/i.test(String(p.accent))) s.accent = String(p.accent);
+        if (features.billing) s.upi = clean(p.upi, 100);
         s.tax = num(p.tax, 0, 30, 0);
-        s.rewardVisits = Math.floor(num(p.rewardVisits, 1, 50, 10));
-        s.rewardDiscount = num(p.rewardDiscount, 0, 100, 20);
+        if (features.loyalty) {
+          s.rewardVisits = Math.floor(num(p.rewardVisits, 1, 50, 10));
+          s.rewardDiscount = num(p.rewardDiscount, 0, 100, 20);
+        }
+        if (!features.branding) return {};
+        if (isValidAccent(p.accent)) s.accent = String(p.accent);
         const logo = typeof p.logo === "string" ? p.logo : undefined;
         if (logo === "") return { logo: "" };
         if (logo?.startsWith("data:")) {
-          if (logo.length > 250000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
+          if (!isValidLogo(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
           return { logo };
         }
         return {};
@@ -296,12 +327,12 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url), token = url.searchParams.get("table");
     if (token) {
-      const { row, settings, table } = await lookup(token);
-      return json(await publicView(row, settings, table, await resolveSession(row.id, table, clean(url.searchParams.get("session"), 80))));
+      const { row, settings, table, preview } = await lookup(token);
+      return json(await publicView(row, settings, table, await resolveSession(row.id, table, clean(url.searchParams.get("session"), 80)), preview));
     }
     const user = await getUser();
     if (!user) return json({ error: "Please sign in to open your workspace." }, 401);
-    const shops = (await myShops(user)).filter(isActive);
+    const shops = (await myShops(user)).filter((r) => canOpen(r, r.role));
     return json({ user: { name: user.name, email: user.email }, shops: await Promise.all(shops.map((r) => loadWorkspace(r, r.role))) });
   } catch (e) {
     return errorResponse(e);

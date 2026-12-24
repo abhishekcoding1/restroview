@@ -1,19 +1,24 @@
 import { db, type User } from "./auth";
-import { startOfDayIST, startOfMonthIST, type Bill, type Order, type Settings, type Shop } from "./model";
+import {
+  ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
+  type Bill, type Features, type Order, type Settings, type Shop,
+} from "./model";
 
 export type ShopRow = {
   id: string; owner_id: string; settings: string; version: number; access_status: string;
-  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number;
+  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number; features: string;
 };
 export type AccessState = "Pending" | "Active" | "Expired" | "Suspended" | "Rejected" | "Removed";
 export type BusinessSummary = {
   id: string; name: string; ownerName: string; address: string; phone: string; email: string; status: AccessState;
   expiryAt: number; monthlyFee: number; createdAt: number; note: string; role: string;
+  /** Stored feature choices (before dependencies are applied). */
+  features: Features; logo: string; accent: string;
 };
 
 /** Every column except the (potentially large) logo. */
 export const SHOP_COLUMNS =
-  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, (s.logo <> '') AS has_logo";
+  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, s.features, (s.logo <> '') AS has_logo";
 
 export const stateOf = (r: Pick<ShopRow, "access_status" | "expiry_at">, now = Date.now()): AccessState => {
   switch (r.access_status) {
@@ -28,6 +33,35 @@ export const isActive = (r: Pick<ShopRow, "access_status" | "expiry_at">) => sta
 export function ensureActive(r: Pick<ShopRow, "access_status" | "expiry_at">) {
   if (!isActive(r)) throw new Error("This restaurant is currently unavailable. Please contact the restaurant.");
 }
+
+/** Owners of a pending restaurant may already set it up; customers and staff wait for approval. */
+export const canSetUp = (r: Pick<ShopRow, "access_status" | "expiry_at">) => {
+  const state = stateOf(r);
+  return state === "Active" || state === "Pending";
+};
+
+/** Effective features of a restaurant, with dependencies applied. */
+export const featuresOf = (r: Pick<ShopRow, "features">) => effectiveFeatures(parseFeatures(r.features));
+
+/** Whether this person can open the restaurant's dashboard. */
+export const canOpen = (r: ShopRow, role: string) =>
+  role === "Owner" ? canSetUp(r) : isActive(r) && featuresOf(r).staff;
+
+/** Keeps only known feature keys, as booleans. */
+export const sanitizeFeatures = (v: unknown): Features => {
+  const input = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, input[k] !== false])) as Features;
+};
+
+/** Features given to newly registered restaurants, as stored JSON. */
+export async function defaultFeatures() {
+  const row = await db().prepare("SELECT value FROM platform_settings WHERE key = 'default_features'").first<{ value: string }>();
+  return JSON.stringify(row ? parseFeatures(row.value) : ALL_FEATURES);
+}
+
+/** Uploaded logos are stored as data URLs: PNG, JPG or WebP, at most ~180 KB. */
+export const isValidLogo = (logo: string) => logo.length <= 250000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo);
+export const isValidAccent = (v: unknown) => /^#[0-9a-f]{6}$/i.test(String(v));
 
 export const parseSettings = (raw: string) => JSON.parse(raw) as Settings;
 export const logoUrl = (r: Pick<ShopRow, "id" | "version" | "has_logo">) => (r.has_logo ? `/api/logo?shop=${r.id}&v=${r.version}` : "");
@@ -56,6 +90,7 @@ export function summarize(r: ShopRow, role: string, owner?: { email: string; pho
     id: r.id, name: s.name, ownerName: s.ownerName, address: s.address, phone: owner?.phone || s.phone || "",
     email: owner?.email ?? "", status: stateOf(r), expiryAt: r.expiry_at, monthlyFee: isOwner ? r.monthly_fee / 100 : 0,
     createdAt: r.created_at, note: isOwner ? r.review_note : "", role,
+    features: parseFeatures(r.features), logo: logoUrl(r), accent: s.accent,
   };
 }
 
@@ -84,6 +119,8 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     ...parseSettings(row.settings),
     id: row.id,
     role,
+    status: stateOf(row, now),
+    features: featuresOf(row),
     logo: logoUrl(row),
     staff: staff.results as Shop["staff"],
     orders: (orders.results as OrderRow[]).map(toOrder),

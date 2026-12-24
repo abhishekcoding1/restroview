@@ -15,9 +15,64 @@ export type Settings = {
 
 export type Stats = { todayRevenue: number; todayBills: number; monthRevenue: number; monthBills: number };
 
+/* ---------- feature access (controlled by the Super Admin) ---------- */
+
+export const FEATURE_KEYS = ["ordering", "billing", "loyalty", "staff", "branding"] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+export type Features = Record<FeatureKey, boolean>;
+
+export const FEATURE_INFO: Record<FeatureKey, { name: string; description: string; requires?: FeatureKey }> = {
+  ordering: { name: "QR table ordering", description: "Guests order from their phone and the kitchen sees orders live. When off, the QR menu is view-only." },
+  billing: { name: "Billing & UPI payments", description: "Guests request the bill and pay to the restaurant's UPI ID; staff confirm payments.", requires: "ordering" },
+  loyalty: { name: "Visit rewards", description: "Guests collect a stamp on every paid visit and unlock a discount.", requires: "billing" },
+  staff: { name: "Staff accounts", description: "The owner can create logins for kitchen, waiters, cashiers and managers." },
+  branding: { name: "Custom branding", description: "The restaurant's own logo and theme colour on the guest menu and QR codes." },
+};
+
+/** Core modules every restaurant always has. */
+export const CORE_FEATURES = [
+  { name: "Digital menu", description: "Menu items, prices, categories and availability." },
+  { name: "Tables & QR codes", description: "One scannable QR code per table." },
+  { name: "Dashboard & settings", description: "Overview, restaurant profile and tax settings." },
+] as const;
+
+export const ALL_FEATURES: Features = { ordering: true, billing: true, loyalty: true, staff: true, branding: true };
+
+/** Stored choices: a missing key means on. */
+export function parseFeatures(raw?: string | null): Features {
+  let stored: Record<string, unknown> = {};
+  try { stored = JSON.parse(raw || "{}") ?? {}; } catch { /* treat as all on */ }
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, stored[k] !== false])) as Features;
+}
+
+/** Choices with dependencies applied: billing needs ordering, rewards need billing. */
+export function effectiveFeatures(f: Features): Features {
+  const billing = f.billing && f.ordering;
+  return { ...f, billing, loyalty: f.loyalty && billing };
+}
+
+/* ---------- themes ---------- */
+
+export const THEMES = [
+  { name: "Classic navy", color: "#18364a" },
+  { name: "Spice orange", color: "#b4471f" },
+  { name: "Forest green", color: "#2f6b4f" },
+  { name: "Ocean teal", color: "#0f6674" },
+  { name: "Ruby red", color: "#a3243b" },
+  { name: "Royal plum", color: "#6b3a6e" },
+  { name: "Mocha", color: "#6f4a33" },
+  { name: "Charcoal", color: "#2b2f36" },
+] as const;
+export const DEFAULT_ACCENT = THEMES[0].color;
+export const themeName = (color: string) => THEMES.find((t) => t.color.toLowerCase() === color.toLowerCase())?.name ?? "Custom colour";
+
 /** Full restaurant workspace as sent to the dashboard. `logo` is an image URL. */
 export type Shop = Settings & {
   id: string; logo: string; staff: Staff[]; orders: Order[]; bills: Bill[]; loyalty: Record<string, number>; stats: Stats;
+  /** Access state, e.g. "Active" or "Pending". */
+  status: string;
+  /** Effective features (dependencies applied). */
+  features: Features;
 };
 
 export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
@@ -28,8 +83,8 @@ export const subtotal = (o: Order) => o.items.reduce((s, i) => s + i.qty * i.pri
 export const amount = (tax: number, orders: Order[]) =>
   Math.round(orders.reduce((s, o) => s + subtotal(o), 0) * (1 + tax / 100) * 100) / 100;
 
-export const makeSettings = (name: string, ownerName: string, address: string, phone: string): Settings => ({
-  name, ownerName, address, phone, accent: "#18364a", upi: "", tax: 0, rewardVisits: 10, rewardDiscount: 20, menu: [], tables: [],
+export const makeSettings = (name: string, ownerName: string, address: string, phone: string, accent: string = DEFAULT_ACCENT): Settings => ({
+  name, ownerName, address, phone, accent, upi: "", tax: 0, rewardVisits: 10, rewardDiscount: 20, menu: [], tables: [],
 });
 
 const IST = 19800000;
