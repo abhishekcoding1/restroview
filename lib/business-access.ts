@@ -109,9 +109,13 @@ export const toBill = (r: BillRow): Bill => ({
 
 const DAY = 86400000;
 
-/** Assembles the full dashboard view of one restaurant. */
+/**
+ * Assembles the dashboard view of one restaurant. Owners get everything; staff get only what the
+ * floor needs (orders, bills, tables, menu): no staff list, customer loyalty records or monthly revenue.
+ */
 export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & { role: string }> {
   const now = Date.now();
+  const isOwner = role === "Owner";
   const recent = now - DAY, week = now - 7 * DAY;
   const [staff, orders, bills, loyalty, today, month] = await db().batch([
     db().prepare("SELECT m.id, u.name, u.email, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ? ORDER BY u.name").bind(row.id),
@@ -131,11 +135,11 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     plan: role === "Owner" && row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
     logo: logoUrl(row),
     payQr: payQrUrl(row),
-    staff: staff.results as Shop["staff"],
+    staff: isOwner ? (staff.results as Shop["staff"]) : [],
     orders: (orders.results as OrderRow[]).map(toOrder),
     bills: (bills.results as BillRow[]).map(toBill),
-    loyalty: Object.fromEntries((loyalty.results as { customer: string; stamps: number }[]).map((l) => [l.customer, l.stamps])),
-    stats: { todayRevenue: t.total, todayBills: t.n, monthRevenue: m.total, monthBills: m.n },
+    loyalty: isOwner ? Object.fromEntries((loyalty.results as { customer: string; stamps: number }[]).map((l) => [l.customer, l.stamps])) : {},
+    stats: { todayRevenue: t.total, todayBills: t.n, monthRevenue: isOwner ? m.total : 0, monthBills: isOwner ? m.n : 0 },
   };
 }
 
