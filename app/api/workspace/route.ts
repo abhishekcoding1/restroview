@@ -5,7 +5,8 @@ import {
   canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, isValidLogo, loadWorkspace, logoUrl, myShops, parseSettings,
   stateOf, toBill, toOrder, type ShopRow,
 } from "../../business-access";
-import { amount, DEFAULT_ACCENT, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "../../model";
+import { DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "../../model";
+import { computeBill, sanitizeTaxes, taxConfigOf } from "../../billing";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ async function publicView(row: ShopRow, s: Settings, table: Table, session: stri
   const f = featuresOf(row);
   return {
     session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
-    address: s.address, upi: f.billing ? s.upi : "", tax: s.tax,
+    address: s.address, phone: s.phone, upi: f.billing ? s.upi : "", taxes: taxConfigOf(s),
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
     features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
@@ -108,8 +109,15 @@ async function customerAction(p: Record<string, unknown>) {
     case "bill":
       if (!bill) {
         if (!orders.length) fail("Place an order before requesting the bill.");
-        await db().prepare("INSERT INTO bills (id, shop, table_id, session, amount, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-          .bind(uid(), row.id, table.id, session, amount(settings.tax, orders), now).run();
+        const taxes = taxConfigOf(settings);
+        const breakdown = computeBill(taxes, itemsTotal(orders));
+        // Invoice numbers run 1, 2, 3… per restaurant; MAX()+1 in the same statement keeps them unique.
+        await db().prepare(
+          `INSERT INTO bills (id, shop, table_id, session, amount, breakdown, invoice_no, invoice, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, COALESCE(MAX(invoice_no), 0) + 1, ?7 || printf('%04d', COALESCE(MAX(invoice_no), 0) + 1), ?8
+           FROM bills WHERE shop = ?2
+           ON CONFLICT DO NOTHING`,
+        ).bind(uid(), row.id, table.id, session, breakdown.total, JSON.stringify(breakdown), taxes.invoicePrefix || "INV-", now).run();
       }
       break;
     case "payment":
@@ -204,7 +212,6 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         s.address = clean(p.address, 200);
         s.phone = clean(p.phone, 20);
         if (features.billing) s.upi = clean(p.upi, 100);
-        s.tax = num(p.tax, 0, 30, 0);
         if (features.loyalty) {
           s.rewardVisits = Math.floor(num(p.rewardVisits, 1, 50, 10));
           s.rewardDiscount = num(p.rewardDiscount, 0, 100, 20);
@@ -217,6 +224,15 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
           if (!isValidLogo(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
           return { logo };
         }
+        return {};
+      });
+
+    case "taxes":
+      need(features.billing, "Billing");
+      return editSettings(row.id, (s) => {
+        const cfg = sanitizeTaxes(p.taxes);
+        if (typeof cfg === "string") fail(cfg);
+        s.taxes = cfg as Exclude<typeof cfg, string>;
         return {};
       });
 

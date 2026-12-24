@@ -9,7 +9,7 @@ RestroView is multi-restaurant: owners register, the platform **Super Admin** ap
 | Who | What they can do |
 | --- | --- |
 | **Customer** (no login) | Scan table QR → browse menu → order → request bill → pay via UPI → collect loyalty stamps with mobile number |
-| **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, tax, UPI) |
+| **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, UPI), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
 | **Staff** | Kitchen / Waiter: live orders and tables. Cashier / Manager: also confirm payments |
 | **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, turn modules (QR ordering, billing, rewards, staff, branding) on or off per restaurant and set defaults for new sign-ups, activity log |
 

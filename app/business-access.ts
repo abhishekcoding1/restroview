@@ -95,10 +95,14 @@ export function summarize(r: ShopRow, role: string, owner?: { email: string; pho
 }
 
 type OrderRow = { id: string; table_id: string; session: string; items: string; status: string; note: string; created_at: number };
-type BillRow = { id: string; table_id: string; session: string; amount: number; status: string; method: string; claimed: number; created_at: number };
+type BillRow = { id: string; table_id: string; session: string; amount: number; status: string; method: string; claimed: number; created_at: number; breakdown?: string; invoice?: string };
+const parseBreakdown = (raw?: string) => { try { return raw ? (JSON.parse(raw) as Bill["breakdown"]) : undefined; } catch { return undefined; } };
 
 export const toOrder = (r: OrderRow): Order => ({ id: r.id, table: r.table_id, session: r.session, items: JSON.parse(r.items), status: r.status, note: r.note, created: r.created_at });
-export const toBill = (r: BillRow): Bill => ({ id: r.id, table: r.table_id, session: r.session, amount: r.amount, status: r.status, method: r.method, claimed: r.claimed === 1, created: r.created_at });
+export const toBill = (r: BillRow): Bill => ({
+  id: r.id, table: r.table_id, session: r.session, amount: r.amount, status: r.status, method: r.method, claimed: r.claimed === 1, created: r.created_at,
+  invoice: r.invoice || undefined, breakdown: parseBreakdown(r.breakdown),
+});
 
 const DAY = 86400000;
 
