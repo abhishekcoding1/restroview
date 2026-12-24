@@ -9,9 +9,9 @@ RestroView is multi-restaurant: owners register, the platform **Super Admin** ap
 | Who | What they can do |
 | --- | --- |
 | **Customer** (no login) | Scan table QR → browse menu → order → request bill → pay via UPI → collect loyalty stamps with mobile number |
-| **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, UPI), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
+| **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, UPI ID and UPI scanner), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
 | **Staff** | Kitchen / Waiter: live orders and tables. Cashier / Manager: also confirm payments |
-| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment (modules follow the plan automatically), choose the starting plan for new sign-ups, activity log |
+| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), choose the starting plan for new sign-ups, activity log |
 
 New owners pick a logo and theme at sign-up and can set up their dashboard straight away; guests can order once the Super Admin approves the restaurant.
 
@@ -41,7 +41,9 @@ app/                         Routes only: pages and API endpoints
     setup/                   creates the owner's first restaurant
     workspace/               dashboard and customer ordering API
     business-account/        owner applications
-    plans/                   plan list and owner plan requests
+    plans/                   plan list, owner plan requests, Razorpay checkout
+    razorpay/webhook/        Razorpay payment events (activates paid plans)
+    payment-qr/              serves uploaded UPI scanners
     admin/                   Super Admin API
     logo/                    serves restaurant logos
 
@@ -50,6 +52,7 @@ components/                  UI, grouped by area
   admin/                     admin screen, plans & pricing editor, plan requests, feature access
   brand/                     RestroView logo and loader, logo and colour inputs
   layout/                    marketing header and footer, sign-out button
+  payments/                  UPI scanner upload and display
   pricing/                   pricing page view
   setup/                     setup wizard
   workspace/                 dashboard and customer menu, bill and invoice views
@@ -59,6 +62,9 @@ lib/                         Logic shared by pages and APIs (no UI)
   business-access.ts         restaurant access rules and data loading
   billing.ts                 taxes, bill totals, invoice numbers, UPI links
   pricing.ts                 plans, prices and plan features
+  plans.ts                   plan activation (manual and online)
+  razorpay.ts                Razorpay orders and signature checks
+  images.ts                  uploaded image validation and serving
   model.ts                   shared types and constants
   qr.ts                      QR code encoder
 
@@ -114,6 +120,25 @@ Then:
 
 Database migrations in `migrations/` are applied automatically on each deploy.
 
+### Online plan payments with Razorpay (optional)
+
+Owners can pay for a plan by manual UPI (you verify and activate it in **Plan requests**) or, once connected, by Razorpay, which activates the plan automatically. Restaurant guests never pay through Razorpay: they always pay the restaurant's own UPI.
+
+1. In the Razorpay Dashboard, open **Account & Settings → API keys** and generate a key (use Test mode first).
+2. Save the keys as Worker secrets:
+   ```bash
+   npx wrangler secret put RAZORPAY_KEY_ID
+   npx wrangler secret put RAZORPAY_KEY_SECRET
+   ```
+3. Recommended: in **Webhooks**, add `https://<your-site>/api/razorpay/webhook` with the events `payment.captured` and `order.paid`, then save its secret:
+   ```bash
+   npx wrangler secret put RAZORPAY_WEBHOOK_SECRET
+   ```
+   This activates plans even if an owner closes the page right after paying.
+4. In **Super Admin → Plans & pricing → How owners pay you**, switch on **Online checkout · Razorpay** and save.
+
+For local testing, put the same three values in a `.dev.vars` file (it is git-ignored).
+
 ## Scripts
 
 | Command | Purpose |
@@ -127,6 +152,6 @@ Database migrations in `migrations/` are applied automatically on each deploy.
 
 ## Notes
 
-- Customer payments go directly to the restaurant's UPI ID and are confirmed by staff; there is no payment gateway, so no transaction fees.
-- Subscription payments from restaurants are recorded manually by the Super Admin.
+- Customer payments go directly to the restaurant's UPI ID or uploaded UPI scanner and are confirmed by staff; there is no payment gateway, so no transaction fees.
+- Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
 - Forgotten passwords: the Super Admin can reset an owner's password, and owners can reset passwords of staff accounts they created.

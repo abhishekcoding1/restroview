@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, BadgeCheck, Check, CheckCircle2, ClipboardList, Clock3, Crown, Gift, Grid2X2, LayoutDashboard, Minus, Palette,
+  ArrowRight, BadgeCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Grid2X2, LayoutDashboard, Minus, Palette,
   Receipt, Smartphone, Sparkles, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
@@ -12,6 +12,24 @@ import { qrMatrix } from "@/lib/qr";
 type Cycle = "monthly" | "yearly";
 type OwnerShop = { id: string; name: string; plan: string; status: string; expiryAt: number };
 type OwnerState = { shops: OwnerShop[]; requests: PlanRequest[] };
+/** How this owner can pay RestroView: manual UPI (ID and/or scanner) and, when connected, Razorpay. */
+type Payment = { upi: string; name: string; note: string; qr: string; online: boolean };
+type Checkout = { key: string; order: string; amount: number; currency: string; name: string; description: string; prefill: Record<string, string> };
+type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RazorpayInstance = { open: () => void; on: (event: string, cb: (e: { error?: { description?: string } }) => void) => void };
+declare global { interface Window { Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance } }
+
+/** Loads Razorpay Checkout once, only when an owner pays online. */
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load the payment window. Check your connection and try again."));
+    document.head.appendChild(script);
+  });
+}
 
 const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette };
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];
@@ -39,18 +57,19 @@ export default function PricingView({ published, plans, addons, viewer }: {
   const offersYearly = plans.some((p) => p.yearly > 0);
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [owner, setOwner] = useState<OwnerState | null>(null);
-  const [payment, setPayment] = useState<Pricing["payment"] | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(null);
   const [choice, setChoice] = useState<Plan | null>(null);
   const [shopId, setShopId] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
+  const [sentTitle, setSentTitle] = useState("Request sent");
   const bestSaving = Math.max(0, ...plans.map(yearlySaving));
 
   useEffect(() => {
     if (viewer !== "owner") return;
-    fetch("/api/plans", { cache: "no-store" }).then((r) => r.json() as Promise<{ owner: OwnerState | null; payment: Pricing["payment"] | null }>).then((d) => { setOwner(d.owner); setPayment(d.payment); setShopId(d.owner?.shops?.[0]?.id ?? ""); }).catch(() => {});
+    fetch("/api/plans", { cache: "no-store" }).then((r) => r.json() as Promise<{ owner: OwnerState | null; payment: Payment | null }>).then((d) => { setOwner(d.owner); setPayment(d.payment); setShopId(d.owner?.shops?.[0]?.id ?? ""); }).catch(() => {});
   }, [viewer]);
 
   const shop = owner?.shops.find((s) => s.id === shopId);
@@ -59,7 +78,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
   const priceOf = (p: Plan) => (cycle === "yearly" && p.yearly ? p.yearly : p.monthly);
   const cycleOf = (p: Plan): Cycle => (cycle === "yearly" && p.yearly ? "yearly" : "monthly");
 
-  async function send(action: "request" | "cancel", body: Record<string, unknown>) {
+  async function send(action: "request" | "cancel" | "confirm", body: Record<string, unknown>) {
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/plans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, shop: shopId, ...body }) });
@@ -70,13 +89,36 @@ export default function PricingView({ published, plans, addons, viewer }: {
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
 
+  /** Razorpay checkout: the server creates the order, verifies the payment and activates the plan. */
+  async function payOnline(p: Plan) {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/plans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "checkout", shop: shopId, plan: p.id, cycle: cycleOf(p) }) });
+      const d = (await r.json()) as { checkout?: Checkout; error?: string };
+      if (!r.ok || !d.checkout) throw new Error(d.error || "Could not start the payment.");
+      await loadRazorpay();
+      const c = d.checkout;
+      const rz = new window.Razorpay!({
+        key: c.key, order_id: c.order, amount: c.amount, currency: c.currency, name: c.name, description: c.description,
+        prefill: c.prefill, theme: { color: "#18364a" },
+        handler: async (res: RazorpayResult) => {
+          const ok = await send("confirm", { order: res.razorpay_order_id, payment: res.razorpay_payment_id, signature: res.razorpay_signature });
+          if (ok) { setSentTitle("Plan activated"); setSent(`Payment received. ${p.name} is now active for ${shop?.name ?? "your restaurant"} and its modules are switched on.`); }
+        },
+        modal: { ondismiss: () => setBusy(false) },
+      });
+      rz.on("payment.failed", (e) => setError(e.error?.description || "The payment did not go through. You have not been charged."));
+      rz.open();
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+
   const cta = (p: Plan) => {
     if (viewer === "guest") return <a className="plan-cta" href="/signup">Get started <ArrowRight size={16} /></a>;
     if (viewer === "admin") return <a className="plan-cta ghost" href="/admin">Manage plans</a>;
     if (owner && !owner.shops.length) return <a className="plan-cta" href="/setup">Finish restaurant setup</a>;
     if (shop?.plan === p.id && shop.status === "Active") return <span className="plan-cta current"><BadgeCheck size={16} /> Current plan</span>;
     if (pending?.plan_id === p.id) return <span className="plan-cta current"><Clock3 size={16} /> Awaiting activation</span>;
-    return <button className="plan-cta" onClick={() => { setChoice(p); setReference(""); setError(""); setSent(""); }}>Choose {p.name} <ArrowRight size={16} /></button>;
+    return <button className="plan-cta" onClick={() => { setChoice(p); setReference(""); setError(""); setSent(""); setSentTitle("Request sent"); }}>Choose {p.name} <ArrowRight size={16} /></button>;
   };
 
   if (!published) {
@@ -170,8 +212,10 @@ export default function PricingView({ published, plans, addons, viewer }: {
         <h2>How it works</h2>
         <ol>
           <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing for your restaurant.</p></li>
-          <li><span><Wallet size={20} /></span><b>Pay by UPI</b><p>Scan the QR and pay RestroView. Add the transaction ID so we can match it.</p></li>
-          <li><span><CheckCircle2 size={20} /></span><b>Your modules switch on</b><p>Once the payment is verified, your plan&apos;s features turn on automatically.</p></li>
+          {payment?.online
+            ? <li><span><Wallet size={20} /></span><b>Pay online</b><p>Pay securely by card, UPI or netbanking through Razorpay.</p></li>
+            : <li><span><Wallet size={20} /></span><b>Pay by UPI</b><p>Scan the QR and pay RestroView. Add the transaction ID so we can match it.</p></li>}
+          <li><span><CheckCircle2 size={20} /></span><b>Your modules switch on</b><p>{payment?.online ? "Right after payment, your plan's features turn on automatically." : "Once the payment is verified, your plan's features turn on automatically."}</p></li>
         </ol>
       </section>
 
@@ -186,7 +230,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
       {choice && shop && (
         <div className="modalback" onClick={() => !busy && setChoice(null)}>
           <section className="modal pricing-modal" role="dialog" aria-modal="true" aria-label={`Choose ${choice.name}`} onClick={(e) => e.stopPropagation()}>
-            <div className="modalhead"><h2>{sent ? "Request sent" : `${choice.name} plan`}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
+            <div className="modalhead"><h2>{sent ? sentTitle : `${choice.name} plan`}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
             {sent ? (
               <div className="pricing-sent">
                 <CheckCircle2 size={44} />
@@ -199,29 +243,62 @@ export default function PricingView({ published, plans, addons, viewer }: {
                   <div><small>Restaurant</small><b>{shop.name}</b></div>
                   <div><small>{cycleOf(choice) === "yearly" ? "Yearly" : "Monthly"} price</small><b>{inr(priceFor(choice, cycleOf(choice)))}</b></div>
                 </div>
-                {priceFor(choice, cycleOf(choice)) > 0 && (payment?.upi ? (
-                  <div className="pricing-pay">
-                    <QrCode text={upiLink(payment.upi, payment.name, priceFor(choice, cycleOf(choice)), choice.name + " plan")} />
-                    <div>
-                      <b>Scan & pay {inr(priceFor(choice, cycleOf(choice)))}</b>
-                      <small>To {payment.name} · {payment.upi}</small>
-                      <a className="secondary smallbtn" href={upiLink(payment.upi, payment.name, priceFor(choice, cycleOf(choice)), choice.name + " plan")}><Smartphone size={15} /> Open UPI app</a>
-                    </div>
-                  </div>
-                ) : <p className="notice">Payment details will be shared with you by RestroView after you send this request.</p>)}
-                {payment?.note && <p className="muted">{payment.note}</p>}
-                {priceFor(choice, cycleOf(choice)) > 0 && (
-                  <label className="field"><span>UPI transaction ID (optional)</span><input value={reference} maxLength={80} placeholder="e.g. 4271 8890 1234" onChange={(e) => setReference(e.target.value)} /></label>
-                )}
-                {error && <p className="error" role="alert">{error}</p>}
-                <button className="primary wide" disabled={busy} onClick={async () => {
-                  if (await send("request", { plan: choice.id, cycle: cycleOf(choice), reference })) setSent(`We've received your request for ${choice.name}. Your modules switch on as soon as the payment is verified.`);
-                }}>{busy ? "Sending…" : priceFor(choice, cycleOf(choice)) > 0 ? "I've paid — send request" : "Request this plan"}</button>
+                <PaymentOptions
+                  plan={choice} amount={priceFor(choice, cycleOf(choice))} payment={payment} busy={busy} error={error}
+                  reference={reference} onReference={setReference} onPayOnline={() => payOnline(choice)}
+                  onRequest={async () => {
+                    if (await send("request", { plan: choice.id, cycle: cycleOf(choice), reference })) { setSentTitle("Request sent"); setSent(`We've received your request for ${choice.name}. Your modules switch on as soon as the payment is verified.`); }
+                  }}
+                />
               </>
             )}
           </section>
         </div>
       )}
+    </>
+  );
+}
+
+/** Ways to pay for a plan: Razorpay (when connected) and/or manual UPI that the Super Admin verifies. */
+function PaymentOptions({ plan, amount, payment, busy, error, reference, onReference, onPayOnline, onRequest }: {
+  plan: Plan; amount: number; payment: Payment | null; busy: boolean; error: string; reference: string;
+  onReference: (v: string) => void; onPayOnline: () => void; onRequest: () => void;
+}) {
+  const online = amount > 0 && !!payment?.online;
+  const manual = !!(payment?.upi || payment?.qr);
+  const link = payment?.upi ? upiLink(payment.upi, payment.name, amount, plan.name + " plan") : "";
+  return (
+    <>
+      {online && (
+        <div className="pricing-online">
+          <button className="primary wide" disabled={busy} onClick={onPayOnline}><CreditCard size={17} /> {busy ? "Opening payment…" : `Pay ${inr(amount)} online`}</button>
+          <small>Card, UPI, netbanking or wallet · secured by Razorpay · your plan switches on right after payment</small>
+        </div>
+      )}
+      {online && manual && <div className="pricing-or"><span>or pay by UPI</span></div>}
+      {(!online || manual) && (
+        <>
+          {amount > 0 && (manual ? (
+            <div className="pricing-pay">
+              {payment?.qr ? <img className="pricing-qr" src={payment.qr} alt={`UPI scanner of ${payment.name}`} /> : <QrCode text={link} />}
+              <div>
+                <b>Scan & pay {inr(amount)}</b>
+                <small>To {payment!.name}{payment!.upi ? " · " + payment!.upi : ""}</small>
+                {link && <a className="secondary smallbtn" href={link}><Smartphone size={15} /> Open UPI app</a>}
+              </div>
+            </div>
+          ) : <p className="notice">Payment details will be shared with you by RestroView after you send this request.</p>)}
+          {payment?.note && <p className="muted">{payment.note}</p>}
+          {amount > 0 && (
+            <label className="field"><span>UPI transaction ID (optional)</span><input value={reference} maxLength={80} placeholder="e.g. 4271 8890 1234" onChange={(e) => onReference(e.target.value)} /></label>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className={(online ? "secondary" : "primary") + " wide"} disabled={busy} onClick={onRequest}>
+            {busy && !online ? "Sending…" : amount > 0 ? "I've paid by UPI — send request" : "Request this plan"}
+          </button>
+        </>
+      )}
+      {online && !manual && error && <p className="error" role="alert">{error}</p>}
     </>
   );
 }

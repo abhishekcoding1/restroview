@@ -217,3 +217,16 @@ nav button.locked.selected{background:#f1f4f6;color:#5b6c79}
 @media(max-width:600px){.tx-card{padding:18px}.tx-two{flex-direction:column}.tx-actions{flex-direction:column;align-items:stretch}.tx-head{flex-wrap:wrap}.invoice-meta{grid-template-columns:1fr 1fr}}
 @media print{.invoice-actions{display:none!important}.modalhead{display:none}.invoice{font-size:12px}}
 .lockedpanel-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.planrow{display:inline-flex;align-items:center;gap:10px}.planrow a{font-size:13px;font-weight:700;color:#c98209;text-decoration:underline;text-underline-offset:3px}
+/* UPI scanner upload and display */
+.settingblock{padding:14px 0;border-bottom:1px solid #edf1f4}.settingblock>span{display:block;color:#5d7181;font-size:14px;margin-bottom:10px}
+.scanner-picker{display:flex;gap:14px;align-items:flex-start}
+.scanner-preview{width:96px;height:96px;flex-shrink:0;border-radius:12px;border:1px solid #e1e8ee;background:#fff;display:grid;place-items:center;overflow:hidden}
+.scanner-preview img{width:100%;height:100%;object-fit:contain}
+.scanner-preview.empty{border:1.5px dashed #d9c79d;background:#fffaf0;color:#c98209}
+.scanner-body{display:flex;flex-direction:column;gap:4px;min-width:0}.scanner-body b{color:#142d3e;font-size:14.5px}.scanner-body small{color:#6b7c89;font-size:12.5px;line-height:1.5}
+.scanner-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.scanner-card{display:flex;align-items:center;gap:14px;padding:12px;margin:10px 0;border:1.5px dashed #e6cf9c;border-radius:14px;background:#fffaf0}
+.scanner-card img{width:132px;height:132px;object-fit:contain;border-radius:10px;background:#fff;flex-shrink:0}
+.scanner-card b{display:block;color:#142d3e;font-size:15px}.scanner-card small{display:block;color:#7a6a45;font-size:12.5px;margin-top:3px;line-height:1.5}
+.invoice-pay img{width:104px;height:104px;object-fit:contain;border-radius:8px;background:#fff;flex-shrink:0}
+@media(max-width:420px){.scanner-card{flex-direction:column;text-align:center}.scanner-card img{width:180px;height:180px}}

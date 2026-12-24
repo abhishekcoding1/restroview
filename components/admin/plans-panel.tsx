@@ -4,12 +4,20 @@ import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, E
 import type { BusinessSummary } from "@/lib/business-access";
 import { FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
 import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing } from "@/lib/pricing";
+import { ScannerPicker } from "@/components/payments/scanner";
+
+export type Gateway = { ready: boolean; webhook: boolean };
 
 const date = (v: number) => (v ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(v) : "—");
 const blankPlan = (n: number): Plan => ({ id: "", name: `Plan ${n}`, tagline: "", monthly: 0, yearly: 0, features: ["ordering"], extras: [], popular: false, active: true });
 
 /** Super Admin editor for plans, prices, add-ons and where owners pay. */
-export function PricingEditor({ pricing, onSave }: { pricing: Pricing; onSave: (p: Pricing) => Promise<boolean> }) {
+export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }: {
+  pricing: Pricing; paymentQr: string; gateway: Gateway;
+  onSave: (p: Pricing) => Promise<boolean>;
+  /** Saves RestroView's UPI scanner straight away ("" removes it). */
+  onSaveQr: (qr: string) => Promise<boolean>;
+}) {
   const [draft, setDraft] = useState<Pricing>(pricing);
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(pricing);
@@ -95,7 +103,22 @@ export function PricingEditor({ pricing, onSave }: { pricing: Pricing; onSave: (
         </section>
         <section className="platform-card">
           <h2>How owners pay you</h2>
-          <p className="muted">Shown when an owner requests a plan. The payment comes straight to you; activate the plan after you see it.</p>
+          <p className="muted">Owners pay you for their plan. Guests at a restaurant always pay that restaurant directly, never through RestroView.</p>
+          <div className={"paymethod" + (draft.payment.online ? " on" : "")}>
+            <div className="paymethod-head">
+              <span className="paymethod-icon"><Wallet size={18} /></span>
+              <div>
+                <b>Online checkout · Razorpay</b>
+                <small>{gateway.ready ? "Connected. Owners pay by card, UPI or netbanking and their plan activates automatically." : "Not connected yet. Owners pay you manually by UPI until you add your Razorpay keys."}</small>
+              </div>
+              <button className="switch" role="switch" aria-checked={draft.payment.online} data-on={draft.payment.online} disabled={!gateway.ready && !draft.payment.online}
+                aria-label="Accept online payments with Razorpay" onClick={() => setDraft({ ...draft, payment: { ...draft.payment, online: !draft.payment.online } })} />
+            </div>
+            {!gateway.ready && <p className="paymethod-help">To connect, add your keys from Razorpay Dashboard → Account & Settings → API keys as Worker secrets: <code>npx wrangler secret put RAZORPAY_KEY_ID</code> and <code>npx wrangler secret put RAZORPAY_KEY_SECRET</code>.</p>}
+            {gateway.ready && !gateway.webhook && <p className="paymethod-help">Recommended: add a Razorpay webhook to <code>/api/razorpay/webhook</code> (events payment.captured, order.paid) and save its secret as <code>RAZORPAY_WEBHOOK_SECRET</code>, so plans activate even if an owner closes the page early.</p>}
+          </div>
+          <h3 className="paymethod-title">Manual UPI <small>{draft.payment.online ? "shown as another way to pay" : "you verify, then activate"}</small></h3>
+          <div className="settingblock"><span>Your UPI scanner</span><ScannerPicker value={paymentQr} onSave={onSaveQr} hint="Upload the QR code of your UPI or bank account. Owners scan it to pay for their plan." /></div>
           <label className="field"><span>Your UPI ID</span><input value={draft.payment.upi} placeholder="restroview@okaxis" onChange={(e) => setDraft({ ...draft, payment: { ...draft.payment, upi: e.target.value.trim() } })} /></label>
           <label className="field"><span>Payee name</span><input value={draft.payment.name} maxLength={40} onChange={(e) => setDraft({ ...draft, payment: { ...draft.payment, name: e.target.value } })} /></label>
           <label className="field"><span>Note for owners (optional)</span><textarea rows={2} maxLength={200} value={draft.payment.note} placeholder="e.g. Plans are activated within one working day." onChange={(e) => setDraft({ ...draft, payment: { ...draft.payment, note: e.target.value } })} /></label>
@@ -173,7 +196,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
         <section className="platform-card admin-table-card">
           <div className="plat-section-head"><div><h2>Recent requests</h2><p>Activated, declined and cancelled.</p></div></div>
           <div className="tablewrap"><table><thead><tr><th>Restaurant</th><th>Plan</th><th>Amount</th><th>Requested</th><th>Status</th></tr></thead>
-            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{r.cycle}</small></td><td>{inr(r.amount / 100)}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status}</span></td></tr>)}</tbody>
+            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{r.cycle}{r.method === "razorpay" ? " · Razorpay" : ""}</small></td><td>{inr(r.amount / 100)}{r.gateway_payment ? <small>{r.gateway_payment}</small> : null}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status}</span></td></tr>)}</tbody>
           </table></div>
         </section>
       )}

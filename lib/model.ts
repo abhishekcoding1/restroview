@@ -75,7 +75,10 @@ export const themeName = (color: string) => THEMES.find((t) => t.color.toLowerCa
 
 /** Full restaurant workspace as sent to the dashboard. `logo` is an image URL. */
 export type Shop = Settings & {
-  id: string; logo: string; staff: Staff[]; orders: Order[]; bills: Bill[]; loyalty: Record<string, number>; stats: Stats;
+  id: string; logo: string;
+  /** URL of the restaurant's uploaded UPI scanner, or "". */
+  payQr?: string;
+  staff: Staff[]; orders: Order[]; bills: Bill[]; loyalty: Record<string, number>; stats: Stats;
   /** Access state, e.g. "Active" or "Pending". */
   status: string;
   /** Effective features (dependencies applied). */

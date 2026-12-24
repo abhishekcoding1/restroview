@@ -1,7 +1,7 @@
 // Subscription plans shown on /pricing. Managed by the Super Admin; stored in platform_settings.
 // A restaurant's features always follow its plan: assigning a plan, or editing what a plan
-// includes, switches the matching modules on and the rest off. Owners pay RestroView by UPI;
-// the Super Admin verifies the payment and activates the plan.
+// includes, switches the matching modules on and the rest off. Owners pay RestroView by UPI
+// (the Super Admin verifies and activates) or by Razorpay (activates automatically).
 import { FEATURE_KEYS, type FeatureKey, type Features } from "./model";
 
 export type Plan = {
@@ -24,16 +24,20 @@ export type Pricing = {
   plans: Plan[];
   /** Monthly price of each module bought on its own (0 or missing = not sold separately). */
   addons: Partial<Record<FeatureKey, number>>;
-  /** Where owners send subscription payments. */
-  payment: { upi: string; name: string; note: string };
+  /**
+   * How owners pay RestroView for a plan. Manual: UPI ID and/or an uploaded scanner, verified by the
+   * Super Admin. Online: Razorpay checkout that activates the plan automatically (needs API keys).
+   */
+  payment: { upi: string; name: string; note: string; online: boolean };
   /** Plan every new restaurant starts on. Its features are switched on automatically. */
   defaultPlan: string;
 };
 
+/** An owner buying a plan. Manual UPI requests wait for the Super Admin; Razorpay ones activate on payment. */
 export type PlanRequest = {
   id: string; shop: string; plan_id: string; plan_name: string; cycle: "monthly" | "yearly"; amount: number;
-  features: string; status: "pending" | "activated" | "declined" | "cancelled"; reference: string; note: string;
-  created_at: number; resolved_at: number;
+  features: string; status: "pending" | "checkout" | "activated" | "declined" | "cancelled"; reference: string; note: string;
+  created_at: number; resolved_at: number; method: "upi" | "razorpay"; gateway_order?: string; gateway_payment?: string;
 };
 
 export const DEFAULT_PRICING: Pricing = {
@@ -44,7 +48,7 @@ export const DEFAULT_PRICING: Pricing = {
     { id: "premium", name: "Premium", tagline: "All modules, including visit rewards for regulars.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding"], extras: ["Visit rewards & loyalty", "Dedicated onboarding call"], popular: false, active: true },
   ],
   addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149 },
-  payment: { upi: "", name: "RestroView", note: "" },
+  payment: { upi: "", name: "RestroView", note: "", online: false },
   defaultPlan: "",
 };
 
@@ -82,7 +86,7 @@ export function sanitizePricing(v: unknown): Pricing | string {
   if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) return "Enter a valid UPI ID, like restroview@okaxis.";
   const wanted = text(p.defaultPlan, 24);
   const defaultPlan = plans.some((x) => x.id === wanted) ? wanted : "";
-  const pricing: Pricing = { published: p.published === true, plans, addons, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200) }, defaultPlan };
+  const pricing: Pricing = { published: p.published === true, plans, addons, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan };
   if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
   return pricing;
 }

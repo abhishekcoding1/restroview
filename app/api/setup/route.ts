@@ -1,5 +1,6 @@
 import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
-import { isValidAccent, isValidLogo, newShopAccess } from "@/lib/business-access";
+import { isValidAccent, newShopAccess } from "@/lib/business-access";
+import { isValidImage } from "@/lib/images";
 import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/model";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     if (!/^[0-9+\-\s]{10,20}$/.test(phone)) return json({ error: "Please enter a valid contact number." }, 400);
     const accent = isValidAccent(p.accent) ? String(p.accent) : DEFAULT_ACCENT;
     const logo = typeof p.logo === "string" ? p.logo : "";
-    if (logo && !isValidLogo(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
+    if (logo && !isValidImage(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
     const count = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
     const seats = Math.max(1, Math.min(20, Math.floor(Number(p.seats) || 4)));
 

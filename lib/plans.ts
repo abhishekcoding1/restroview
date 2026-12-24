@@ -1,0 +1,63 @@
+// Plan activation, shared by the Super Admin panel (manual UPI payments) and Razorpay checkout.
+import { db } from "./auth";
+import { dayEndIndia, loadPricing, type ShopRow } from "./business-access";
+import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "./model";
+import { planFeatures, type PlanRequest } from "./pricing";
+
+const DAY = 86400000;
+const istDate = (t: number) => new Date(t + 19800000).toISOString().slice(0, 10);
+
+/** "Turned on: Visit rewards · Turned off: Staff accounts" */
+export function describeChange(before: Features, after: Features) {
+  const on = FEATURE_KEYS.filter((k) => !before[k] && after[k]).map((k) => FEATURE_INFO[k].name);
+  const off = FEATURE_KEYS.filter((k) => before[k] && !after[k]).map((k) => FEATURE_INFO[k].name);
+  return [on.length ? "Turned on: " + on.join(", ") : "", off.length ? "Turned off: " + off.join(", ") : ""].filter(Boolean).join(" · ");
+}
+
+export type Activation = {
+  /** Who activated it: an admin user id, or "razorpay". */
+  actor: string;
+  /** Rupees received; 0 records no payment. */
+  paid: number;
+  reference: string;
+  note: string;
+  gatewayPayment?: string;
+  now: number;
+};
+
+/**
+ * Activates a plan request: switches on exactly the plan's features, approves the restaurant,
+ * extends access by the billing cycle, records the payment and closes the restaurant's other
+ * open requests. Runs as one transaction and only once; returns false when the request was
+ * already resolved (for example a Razorpay webhook arriving after the browser confirmed).
+ */
+export async function activateRequest(request: PlanRequest, a: Activation) {
+  const row = await db().prepare("SELECT * FROM shops WHERE id = ?").bind(request.shop).first<ShopRow>();
+  if (!row) return false;
+  const yearly = request.cycle === "yearly";
+  const from = Math.max(a.now, row.access_status === "active" ? row.expiry_at : 0);
+  const expiry = dayEndIndia(istDate(from + (yearly ? 365 : 30) * DAY));
+  const fee = Math.round(yearly ? request.amount / 12 : request.amount);
+  // Use the plan as it is defined today; fall back to what it included when requested.
+  const current = (await loadPricing()).plans.find((x) => x.id === request.plan_id);
+  const after = planFeatures(current?.features ?? (JSON.parse(request.features) as string[]));
+  const change = describeChange(parseFeatures(row.features), after);
+  const open = "EXISTS (SELECT 1 FROM plan_requests WHERE id = ? AND status IN ('pending', 'checkout'))";
+  const statements = [
+    db().prepare(`UPDATE shops SET access_status = 'active', expiry_at = ?, monthly_fee = ?, features = ?, plan = ?, review_note = ?, version = version + 1 WHERE id = ? AND ${open}`)
+      .bind(expiry, fee, JSON.stringify(after), request.plan_id, a.note, request.shop, request.id),
+    db().prepare(`INSERT INTO access_events (id, shop, action, recorded_at, note, actor) SELECT ?, ?, 'plan activated', ?, ?, ? WHERE ${open}`)
+      .bind(uid(), request.shop, a.now, [`${request.plan_name} · ${yearly ? "yearly" : "monthly"}`, change].filter(Boolean).join(" · "), a.actor, request.id),
+    db().prepare(`UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND status = 'pending' AND id <> ? AND ${open}`)
+      .bind(a.now, request.shop, request.id, request.id),
+  ];
+  if (a.paid > 0) statements.push(
+    db().prepare(`INSERT INTO subscription_payments (id, shop, amount, recorded_at, expires_at, reference, recorded_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${open}`)
+      .bind(uid(), request.shop, Math.round(a.paid * 100), a.now, expiry, a.reference || `${request.plan_name} plan`, a.actor, request.id));
+  // Last: closing the request is what makes the statements above run only once.
+  statements.push(
+    db().prepare("UPDATE plan_requests SET status = 'activated', note = ?, resolved_at = ?, gateway_payment = ? WHERE id = ? AND status IN ('pending', 'checkout')")
+      .bind(a.note, a.now, a.gatewayPayment ?? "", request.id));
+  const results = await db().batch(statements);
+  return (results.at(-1)?.meta.changes ?? 0) > 0;
+}

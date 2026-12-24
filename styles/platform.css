@@ -171,3 +171,13 @@
 .activation-summary b{display:block;font-size:17px;margin-top:3px;color:#142d3e}
 @media(max-width:1100px){.request-card{grid-template-columns:44px 1fr auto;}.request-plan,.request-time{grid-column:2}.request-amount{grid-column:3;grid-row:1}.request-actions{grid-column:1/-1}}
 @media(max-width:800px){.pricing-extra{grid-template-columns:1fr}.pricing-publish{flex-wrap:wrap}.addon-grid{grid-template-columns:1fr}}
+/* Plan payment methods (admin) */
+.paymethod{border:1px solid #e1e8ee;border-radius:14px;padding:14px;margin:6px 0 18px;background:#f8fafc}
+.paymethod.on{border-color:#f0d18a;background:#fffaf0}
+.paymethod-head{display:flex;align-items:center;gap:12px}.paymethod-head>div{flex:1;min-width:0}
+.paymethod-head b{display:block;color:#142d3e;font-size:14.5px}.paymethod-head small{display:block;color:#6b7c89;font-size:12.5px;line-height:1.5;margin-top:2px}
+.paymethod-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#18364a;color:#f4ae1f;flex-shrink:0}
+.paymethod-help{margin:10px 0 0;font-size:12.5px;line-height:1.6;color:#5d7181}
+.paymethod-help code{background:#fff;border:1px solid #e1e8ee;border-radius:6px;padding:1px 6px;font-size:12px;color:#18364a;word-break:break-all}
+.paymethod-title{font-size:15px;color:#142d3e;margin:4px 0 4px}.paymethod-title small{font-weight:500;color:#6b7c89;font-size:12.5px;margin-left:6px}
+.switch:disabled{opacity:.45;cursor:not-allowed}

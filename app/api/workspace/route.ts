@@ -2,9 +2,10 @@ import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "@/lib/auth";
 import {
-  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, isValidLogo, loadWorkspace, logoUrl, myShops, parseSettings,
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
+import { isValidImage } from "@/lib/images";
 import { DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 
@@ -67,7 +68,7 @@ async function publicView(row: ShopRow, s: Settings, table: Table, session: stri
   const f = featuresOf(row);
   return {
     session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
-    address: s.address, phone: s.phone, upi: f.billing ? s.upi : "", taxes: taxConfigOf(s),
+    address: s.address, phone: s.phone, upi: f.billing ? s.upi : "", payQr: f.billing ? payQrUrl(row) : "", taxes: taxConfigOf(s),
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
     features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
@@ -221,11 +222,21 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         const logo = typeof p.logo === "string" ? p.logo : undefined;
         if (logo === "") return { logo: "" };
         if (logo?.startsWith("data:")) {
-          if (!isValidLogo(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
+          if (!isValidImage(logo)) fail("Logo must be a PNG, JPG or WebP under 180 KB.");
           return { logo };
         }
         return {};
       });
+
+    case "paymentQr": {
+      // The restaurant's own UPI scanner. Guests pay the restaurant directly; RestroView never handles it.
+      need(features.billing, "Billing");
+      if (!canSetUp(row)) fail(UNAVAILABLE);
+      const qr = typeof p.qr === "string" ? p.qr : "";
+      if (qr && !isValidImage(qr)) fail("Scanner must be a PNG, JPG or WebP under 180 KB.");
+      await db().prepare("UPDATE shops SET pay_qr = ?, version = version + 1 WHERE id = ?").bind(qr, row.id).run();
+      return {};
+    }
 
     case "taxes":
       need(features.billing, "Billing");

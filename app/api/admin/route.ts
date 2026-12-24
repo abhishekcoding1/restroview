@@ -1,7 +1,10 @@
 import { clean, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, temporaryPassword } from "@/lib/auth";
-import { dayEndIndia, defaultFeatures, loadPricing, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
+import { dayEndIndia, defaultFeatures, loadPricing, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
+import { activateRequest, describeChange } from "@/lib/plans";
 import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "@/lib/pricing";
-import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "@/lib/model";
+import { parseFeatures, uid } from "@/lib/model";
+import { isValidImage } from "@/lib/images";
+import { razorpayKeys } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +13,7 @@ async function snapshot() {
     db().prepare(`SELECT ${SHOP_COLUMNS}, u.email, u.phone FROM shops s JOIN users u ON u.id = s.owner_id ORDER BY s.created_at DESC`),
     db().prepare("SELECT id, shop, amount, recorded_at, expires_at, reference FROM subscription_payments ORDER BY recorded_at DESC LIMIT 500"),
     db().prepare("SELECT id, shop, action, recorded_at, note FROM access_events ORDER BY recorded_at DESC LIMIT 200"),
-    db().prepare("SELECT * FROM plan_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 200"),
+    db().prepare("SELECT * FROM plan_requests WHERE status <> 'checkout' ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 200"),
   ]);
   return {
     businesses: (shops.results as (ShopRow & { email: string; phone: string })[]).map((r) => summarize(r, "Owner", r)),
@@ -19,30 +22,19 @@ async function snapshot() {
     defaultFeatures: parseFeatures(await defaultFeatures()),
     pricing: await loadPricing(),
     requests: requests.results as PlanRequest[],
+    paymentQr: await platformQrUrl(),
+    /** Whether the Razorpay keys (and webhook secret) are set as Worker secrets. */
+    gateway: { ready: !!razorpayKeys(), webhook: !!razorpayKeys()?.webhookSecret },
   };
 }
 
-/** "Turned on: Visit rewards · Turned off: Staff accounts" */
-function describeChange(before: Features, after: Features) {
-  const on = FEATURE_KEYS.filter((k) => !before[k] && after[k]).map((k) => FEATURE_INFO[k].name);
-  const off = FEATURE_KEYS.filter((k) => before[k] && !after[k]).map((k) => FEATURE_INFO[k].name);
-  return [on.length ? "Turned on: " + on.join(", ") : "", off.length ? "Turned off: " + off.join(", ") : ""].filter(Boolean).join(" · ");
-}
-
-const DAY = 86400000;
-const istDate = (t: number) => new Date(t + 19800000).toISOString().slice(0, 10);
-
-/**
- * Activates a plan for a restaurant, from an owner's request or assigned directly:
- * switches on exactly the plan's features, approves the restaurant, extends access by the
- * billing cycle and records the payment.
- */
+/** Activates a plan from an owner's request, or assigns one directly with a new request. */
 async function activatePlan(p: Record<string, unknown>, adminId: string, now: number, note: string) {
   let request = p.request ? await db().prepare("SELECT * FROM plan_requests WHERE id = ?").bind(clean(p.request, 40)).first<PlanRequest>() : null;
   if (p.request && (!request || request.status !== "pending")) return json({ error: "This request is no longer pending." }, 409);
   const shopId = request?.shop ?? clean(p.id, 40);
-  const row = await db().prepare("SELECT * FROM shops WHERE id = ?").bind(shopId).first<ShopRow>();
-  if (!row) return json({ error: "Business not found." }, 404);
+  if (!(await db().prepare("SELECT id FROM shops WHERE id = ?").bind(shopId).first())) return json({ error: "Business not found." }, 404);
+  const paid = p.paidAmount === undefined || p.paidAmount === "" ? (request ? request.amount / 100 : NaN) : Number(p.paidAmount);
   if (!request) {
     const plan = (await loadPricing()).plans.find((x) => x.id === clean(p.plan, 24));
     if (!plan) return json({ error: "Choose a plan." }, 400);
@@ -50,31 +42,15 @@ async function activatePlan(p: Record<string, unknown>, adminId: string, now: nu
     if (cycle === "yearly" && !plan.yearly) return json({ error: "Yearly billing is not set for this plan." }, 400);
     request = {
       id: uid(), shop: shopId, plan_id: plan.id, plan_name: plan.name, cycle, amount: Math.round(priceFor(plan, cycle) * 100),
-      features: JSON.stringify(plan.features), status: "pending", reference: "", note: "", created_at: now, resolved_at: 0,
+      features: JSON.stringify(plan.features), status: "pending", reference: "", note: "", created_at: now, resolved_at: 0, method: "upi",
     };
     await db().prepare("INSERT INTO plan_requests (id, shop, plan_id, plan_name, cycle, amount, features, reference, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?)")
       .bind(request.id, shopId, request.plan_id, request.plan_name, request.cycle, request.amount, request.features, now).run();
   }
-  const paid = p.paidAmount === undefined || p.paidAmount === "" ? request.amount / 100 : Number(p.paidAmount);
-  if (!Number.isFinite(paid) || paid < 0 || paid > 1000000) return json({ error: "Enter a valid amount received." }, 400);
-  const yearly = request.cycle === "yearly";
-  const from = Math.max(now, row.access_status === "active" ? row.expiry_at : 0);
-  const expiry = dayEndIndia(istDate(from + (yearly ? 365 : 30) * DAY));
-  const fee = Math.round(yearly ? request.amount / 12 : request.amount);
-  const current = (await loadPricing()).plans.find((x) => x.id === request!.plan_id);
-  const before = parseFeatures(row.features), after = planFeatures(current?.features ?? (JSON.parse(request.features) as string[]));
-  const change = describeChange(before, after);
-  const reference = clean(p.reference, 150) || request.reference;
-  const statements = [
-    db().prepare("UPDATE shops SET access_status = 'active', expiry_at = ?, monthly_fee = ?, features = ?, plan = ?, review_note = ?, version = version + 1 WHERE id = ?")
-      .bind(expiry, fee, JSON.stringify(after), request.plan_id, note, shopId),
-    db().prepare("UPDATE plan_requests SET status = 'activated', note = ?, resolved_at = ? WHERE id = ?").bind(note, now, request.id),
-    db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) VALUES (?, ?, 'plan activated', ?, ?, ?)")
-      .bind(uid(), shopId, now, [`${request.plan_name} · ${yearly ? "yearly" : "monthly"}`, change].filter(Boolean).join(" · "), adminId),
-  ];
-  if (paid > 0) statements.push(db().prepare("INSERT INTO subscription_payments (id, shop, amount, recorded_at, expires_at, reference, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(uid(), shopId, Math.round(paid * 100), now, expiry, reference || `${request.plan_name} plan`, adminId));
-  await db().batch(statements);
+  const received = Number.isNaN(paid) ? request.amount / 100 : paid;
+  if (!Number.isFinite(received) || received < 0 || received > 1000000) return json({ error: "Enter a valid amount received." }, 400);
+  const done = await activateRequest(request, { actor: adminId, paid: received, reference: clean(p.reference, 150) || request.reference, note, now });
+  if (!done) return json({ error: "This request is no longer pending." }, 409);
   return json(await snapshot());
 }
 
@@ -106,9 +82,18 @@ export async function POST(req: Request) {
       return json(await snapshot());
     }
 
+    if (action === "paymentQr") {
+      // RestroView's own UPI scanner, shown to owners paying for a plan.
+      const qr = typeof p.qr === "string" ? p.qr : "";
+      if (qr && !isValidImage(qr)) return json({ error: "Scanner must be a PNG, JPG or WebP under 180 KB." }, 400);
+      await db().prepare("INSERT INTO platform_settings (key, value) VALUES ('payment_qr', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(qr).run();
+      return json(await snapshot());
+    }
+
     if (action === "pricing") {
       const pricing = sanitizePricing(p.pricing);
       if (typeof pricing === "string") return json({ error: pricing }, 400);
+      if (pricing.payment.online && !razorpayKeys()) return json({ error: "Add your Razorpay keys before turning on online payments." }, 400);
       const features = (keys: string[]) => JSON.stringify(planFeatures(keys));
       await db().batch([
         db().prepare("INSERT INTO platform_settings (key, value) VALUES ('pricing', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(pricing)),
