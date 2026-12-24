@@ -88,6 +88,25 @@ export type Shop = Settings & {
 };
 
 export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
+
+/**
+ * Team roles. Every role works live orders and sees tables and bills. On top of that, a role may
+ * run these workspace actions. The owner can do everything; settings, staff, UPI, taxes, branding
+ * and plans always stay with the owner.
+ */
+export const ROLE_ACTIONS: Record<string, readonly string[]> = {
+  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable"],
+  Kitchen: ["toggleMenu"],
+  Waiter: [],
+  Cashier: [],
+};
+export const ROLE_INFO: Record<string, string> = {
+  Manager: "Runs the restaurant: menu, tables & QR codes, live orders and payments.",
+  Kitchen: "Live orders, and marks dishes available or sold out.",
+  Waiter: "Live orders and tables.",
+  Cashier: "Live orders, bills and confirming payments.",
+};
+export const canDo = (role: string, action: string) => role === "Owner" || !!ROLE_ACTIONS[role]?.includes(action);
 export const ORDER_STATUSES = ["New", "Preparing", "Ready", "Served"] as const;
 
 export const uid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);

@@ -6,7 +6,7 @@ import {
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
+import { canDo, DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
@@ -195,13 +195,15 @@ async function staffAction(p: Record<string, unknown>, user: User) {
     if (!["Owner", "Manager", "Cashier"].includes(role)) fail("Only the owner, a manager or a cashier can confirm payments.");
     await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
   } else {
-    if (role !== "Owner") fail("Only the restaurant owner can change this.");
+    // Owners can do everything; staff only what their role allows (see ROLE_ACTIONS).
+    if (!canDo(role, String(p.action))) fail("Only the restaurant owner can change this.");
     extra = await ownerAction(p, row, user, id, features);
   }
   const fresh = (await getShop(row.id))!;
   return { ...(await loadWorkspace(fresh, role)), ...extra };
 }
 
+/** Restaurant management actions. Staff reach only the ones their role allows. */
 async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string, features: Features) {
   if (["addStaff", "removeStaff", "resetStaffPassword"].includes(String(p.action))) need(features.staff, "Staff accounts");
   if (p.action === "redeem") need(features.loyalty, "Visit rewards");
