@@ -1,8 +1,9 @@
-import { Menu, ScanLine } from "lucide-react";
+import { Menu } from "lucide-react";
+import { BrandIcon } from "./brand-mark";
 import SignOutButton from "./sign-out";
 
 export function Brand() {
-  return <a href="/" className="landing-brand" aria-label="RestroView home"><span className="landing-logo"><ScanLine size={26} strokeWidth={2.4} /></span><b>restro<span>view.</span></b></a>;
+  return <a href="/" className="landing-brand" aria-label="RestroView home"><BrandIcon size={43} className="landing-logo" /><b>Restro<span>View</span></b></a>;
 }
 
 const links = [["Home", "/"], ["Features", "/#features"], ["How it works", "/#how-it-works"], ["For restaurants", "/#your-brand"]];

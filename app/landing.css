@@ -13,3 +13,10 @@
 .landing-header .business-dashboard-link{white-space:nowrap}
 @media(max-width:370px){.landing-header .header-inner{gap:6px}.landing-header .landing-brand{font-size:21px;gap:5px}.landing-header .landing-logo{width:30px;height:30px}.landing-header .landing-logo svg{width:20px}.landing-header .business-dashboard-link{font-size:11px;padding:8px}.landing-header .landing-actions{gap:5px}}
 .signout-form{display:contents}.footer-signout{padding:0;text-align:left;color:#bdcdd7;font-size:14px;line-height:1.4;cursor:pointer}.footer-signout:hover{color:#f2bb62}
+
+/* RestroView 3D logo replaces the old icon tile */
+img.landing-logo{background:none!important;border-radius:0!important;object-fit:contain}
+.landing-brand b span{color:#e09412}
+.mini-brand span{color:#e09412}
+.mini-brand .rv-icon{filter:none}
+.mini-brand b{font-weight:800;white-space:nowrap}

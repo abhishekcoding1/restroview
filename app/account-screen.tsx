@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { ClipboardList, Gift, Grid2X2, ScanLine, ShieldCheck, Store, Utensils } from "lucide-react";
+import { ClipboardList, Gift, Grid2X2, ShieldCheck, Store, Utensils } from "lucide-react";
+import { BrandIcon } from "./brand-mark";
 import { getUser } from "./auth";
 import AuthForm from "./auth-form";
 import { MarketingFooter, MarketingHeader } from "./marketing-shell";
@@ -19,7 +20,7 @@ export default async function AccountScreen({ mode }: { mode: "login" | "signup"
         <div className="landing-wrap account-grid">
           <section className="account-illustration">
             <div className="account-illo-content">
-              <div className="account-logo"><ScanLine size={31} /></div>
+              <BrandIcon size={60} className="account-logo-img" />
               <p className="account-eyebrow">RESTROVIEW FOR RESTAURANTS</p>
               <h2>{signup ? "Your restaurant, ready for smarter service." : "Your whole restaurant, in one place."}</h2>
               <p>{signup ? "Register once and your dashboard opens right away. Set up your menu and tables now — guests can order as soon as RestroView approves your restaurant." : "Manage your tables, orders, staff and billing from one dashboard."}</p>

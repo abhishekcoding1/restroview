@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
-import {ScanLine,Store,Clock3,ShieldCheck,Plus,House,RefreshCw,LockKeyhole,CheckCircle2} from "lucide-react";
+import {Store,Clock3,ShieldCheck,Plus,House,RefreshCw,LockKeyhole,CheckCircle2} from "lucide-react";
 import SignOutButton from "../sign-out";
+import {BrandIcon,BrandLoader} from "../brand-mark";
 import PasswordCard from "../password-card";
 import type {BusinessSummary} from "../business-access";
 import "../platform.css";
@@ -15,10 +16,10 @@ export default function BusinessAccount(){
  useEffect(()=>{refresh();const i=setInterval(refresh,10000);return()=>clearInterval(i)},[]);
  const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{const r=await fetch("/api/business-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)});const d:any=await r.json();if(!r.ok)throw Error(d.error);setData(old=>old?{...old,businesses:d.businesses}:old);setAdding(false);setForm({name:"",ownerName:"",address:""})}catch(e:any){setError(e.message)}finally{setBusy(false)}};
  const showForm=!!data&&(adding||!data.businesses.length); const pending=data?.businesses.some(b=>b.role==="Owner"&&b.status==="Pending");
- return <div className="platform"><header className="platform-top"><a href="/" className="plat-brand"><span><ScanLine size={24}/></span><b>restro<span>view.</span></b></a><div className="plat-top-actions"><a className="secondary smallbtn" href="/"><House size={16}/> Back to Home</a>{data?.superAdmin&&<a className="secondary smallbtn" href="/admin"><ShieldCheck size={16}/> Super Admin</a>}<SignOutButton className="ghost smallbtn" withIcon/></div></header>
+ return <div className="platform"><header className="platform-top"><a href="/" className="plat-brand" aria-label="RestroView home"><BrandIcon size={42}/><b>Restro<span>View</span></b></a><div className="plat-top-actions"><a className="secondary smallbtn" href="/"><House size={16}/> Back to Home</a>{data?.superAdmin&&<a className="secondary smallbtn" href="/admin"><ShieldCheck size={16}/> Super Admin</a>}<SignOutButton className="ghost smallbtn" withIcon/></div></header>
  <main className="business-main"><div className="plat-intro"><span className="plat-kicker"><Store size={17}/> BUSINESS ACCESS</span><h1>My businesses</h1><p>Manage your applications and restaurant subscriptions.</p></div>
  {error&&<p className="error" role="alert">{error}</p>}
- {!data&&!error&&<div className="platform-card loading"><div className="spinner"/> Loading your businesses…</div>}
+ {!data&&!error&&<div className="platform-card loading"><BrandLoader size={46} label="Loading your businesses"/> Loading your businesses…</div>}
  {data&&<><div className="account-welcome platform-card"><div><h2>Welcome, {data.name}</h2><p>{data.email}</p></div><button className="secondary" onClick={refresh}><RefreshCw size={16}/> Refresh status</button></div>
  <div className="plat-section-head"><h2>Restaurant workspaces</h2>{!pending&&!showForm&&<button className="primary" onClick={()=>setAdding(true)}><Plus size={17}/> Apply for another business</button>}</div>
  <div className="business-list">{data.businesses.map(b=><article key={b.id} className="platform-card business-card"><div className="business-heading"><div className="plat-icon"><Store size={25}/></div><div><h3>{b.name}</h3><p>{b.ownerName} · {b.role}</p></div><span className={"access-badge "+b.status.toLowerCase()}>{b.status}</span></div><div className="business-status">{b.status==="Active"?<CheckCircle2 size={21}/>:b.status==="Pending"?<Clock3 size={21}/>:<LockKeyhole size={21}/>}<div><b>{b.status==="Active"?"Access enabled":b.status==="Pending"?"Approval pending · setup open":"Access unavailable"}</b><p>{messages[b.status]}</p>{b.role==="Owner"&&b.note&&<p className="business-note">Message from RestroView: {b.note}</p>}</div></div>{b.role==="Owner"&&(b.expiryAt>0||b.status==="Active")&&<div className="business-facts"><div><small>Monthly fee</small><strong>{money(b.monthlyFee)}</strong></div><div><small>Access through</small><strong>{date(b.expiryAt)}</strong></div></div>}{b.status==="Active"||(b.status==="Pending"&&b.role==="Owner")?<a className="primary wide" href={"/dashboard?shop="+encodeURIComponent(b.id)}>{b.status==="Pending"?"Set up your dashboard":"Open Business Dashboard"}</a>:<button className="secondary wide" disabled><LockKeyhole size={16}/> Business Dashboard locked</button>}</article>)}</div>

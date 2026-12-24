@@ -88,3 +88,7 @@
 .feature-panel-title h2{font-size:18px}
 }
 .admin-side .plat-brand>b{font-size:27px;letter-spacing:-1.6px}
+
+.plat-brand>.rv-icon{width:42px;height:auto}
+.platform-card.loading{flex-direction:column;justify-content:center;gap:6px;padding:34px 20px;color:#5f7383;font-weight:600}
+.plat-brand>b span{color:#e09412}

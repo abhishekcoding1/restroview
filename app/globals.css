@@ -105,3 +105,20 @@ nav button.locked.selected{background:#f1f4f6;color:#5b6c79}
 /* "restroview." is longer than the old wordmark: keep it inside the sidebar. */
 .brand strong{font-size:27px;letter-spacing:-1.6px}
 @media(max-width:1250px){.brand strong{font-size:24px;letter-spacing:-1.3px}.brand{gap:7px;padding:0 4px}}
+
+/* RestroView logo + loader */
+.rv-icon{display:block;flex-shrink:0;object-fit:contain;filter:drop-shadow(0 3px 5px #0b22351f)}
+.brand strong span,.plat-brand>b span{color:#e09412}
+.rv-loader{display:flex;flex-direction:column;align-items:center;gap:12px}
+.rv-loader-icon{position:relative;border-radius:23.5%/24.3%;overflow:hidden;animation:rv-float 2.6s ease-in-out infinite;box-shadow:0 18px 30px -12px #0b223566}
+.rv-loader-icon img{display:block;width:100%;height:100%}
+.rv-scan{position:absolute;left:14%;right:14%;top:24%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#ffd77a 20%,#fff2c9 50%,#ffd77a 80%,transparent);box-shadow:0 0 10px 2px #f4ae1f99;animation:rv-scan 1.6s ease-in-out infinite alternate}
+.rv-shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#ffffff59 50%,transparent 62%);transform:translateX(-130%);animation:rv-shine 2.6s ease-in-out infinite}
+.rv-loader-shadow{display:block;height:9px;border-radius:50%;background:#0b223533;filter:blur(3px);animation:rv-shadow 2.6s ease-in-out infinite}
+@keyframes rv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes rv-shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.74);opacity:.55}}
+@keyframes rv-scan{from{top:24%}to{top:74%}}
+@keyframes rv-shine{0%{transform:translateX(-130%)}55%,100%{transform:translateX(130%)}}
+@media(prefers-reduced-motion:reduce){.rv-loader-icon,.rv-loader-shadow,.rv-shine{animation:none}.rv-scan{animation-duration:3s}}
+.center .rv-loader{margin-bottom:4px}
+.center h2{font-size:21px;letter-spacing:-.5px;color:#18364a}

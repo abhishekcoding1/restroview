@@ -1,5 +1,6 @@
 import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, ChefHat, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck} from "lucide-react";
 import {getUser} from "./auth";
+import {BrandIcon} from "./brand-mark";
 import {MarketingHeader,MarketingFooter} from "./marketing-shell";
 import Workspace from "./workspace";
 import "./landing.css";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 function ProductPreview(){return <div className="product-preview" aria-label="Illustration of the restaurant workspace and customer ordering experience">
  <div className="preview-browser"><div className="preview-top"><span className="preview-dots"><i/><i/><i/></span><span>RestroView workspace</span><span className="preview-demo">DEMO</span></div>
- <div className="preview-shell"><div className="preview-sidebar"><div className="mini-brand"><ScanLine size={15}/> restroview.</div>{[[Grid2X2,'Overview'],[ClipboardList,'Live orders'],[Utensils,'Menu'],[Grid2X2,'Tables'],[Receipt,'Billing'],[Gift,'Loyalty']].map(([Icon,label]:any)=><div key={label} className={label==='Overview'?'sel':''}><Icon size={13}/>{label}</div>)}</div>
+ <div className="preview-shell"><div className="preview-sidebar"><div className="mini-brand"><BrandIcon size={17}/><b>Restro<span>View</span></b></div>{[[Grid2X2,'Overview'],[ClipboardList,'Live orders'],[Utensils,'Menu'],[Grid2X2,'Tables'],[Receipt,'Billing'],[Gift,'Loyalty']].map(([Icon,label]:any)=><div key={label} className={label==='Overview'?'sel':''}><Icon size={13}/>{label}</div>)}</div>
  <div className="preview-body"><div className="preview-heading"><div><h3>Restaurant overview</h3><p>The Urban Café</p></div><span><i/> Live</span></div>
  <div className="preview-metrics"><div><Wallet size={15}/><small>Today's revenue</small><strong>₹8,450</strong></div><div><ClipboardList size={15}/><small>Active orders</small><strong>06</strong></div><div><Grid2X2 size={15}/><small>Tables in use</small><strong>8/12</strong></div></div>
  <div className="preview-orders"><h4>Live orders</h4>{[{t:'Table 02',i:'2× Margherita Pizza',s:'Preparing'},{t:'Table 05',i:'1× Cold Coffee',s:'Ready'},{t:'Table 08',i:'2× Classic Burger',s:'New'}].map(o=><div key={o.t}><b>{o.t}</b><span>{o.i}</span><em className={o.s.toLowerCase()}>{o.s}</em></div>)}</div></div></div></div>
