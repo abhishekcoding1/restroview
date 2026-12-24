@@ -14,8 +14,7 @@
     {
       "binding": "DB",
       "database_name": "tabletap",
-      // Replace with the id printed by: npx wrangler d1 create tabletap
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ddde2501-2738-4e88-be34-7c875a9cf48b",
       "migrations_dir": "migrations"
     }
   ]
