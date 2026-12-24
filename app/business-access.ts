@@ -1,4 +1,5 @@
 import { db, type User } from "./auth";
+import { parsePricing, planFeatures } from "./pricing";
 import {
   ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
   type Bill, type Features, type Order, type Settings, type Shop,
@@ -6,7 +7,7 @@ import {
 
 export type ShopRow = {
   id: string; owner_id: string; settings: string; version: number; access_status: string;
-  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number; features: string;
+  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number; features: string; plan: string;
 };
 export type AccessState = "Pending" | "Active" | "Expired" | "Suspended" | "Rejected" | "Removed";
 export type BusinessSummary = {
@@ -14,11 +15,13 @@ export type BusinessSummary = {
   expiryAt: number; monthlyFee: number; createdAt: number; note: string; role: string;
   /** Stored feature choices (before dependencies are applied). */
   features: Features; logo: string; accent: string;
+  /** Name of the plan the Super Admin activated, if any. */
+  plan: string;
 };
 
 /** Every column except the (potentially large) logo. */
 export const SHOP_COLUMNS =
-  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, s.features, (s.logo <> '') AS has_logo";
+  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, s.features, s.plan, (s.logo <> '') AS has_logo";
 
 export const stateOf = (r: Pick<ShopRow, "access_status" | "expiry_at">, now = Date.now()): AccessState => {
   switch (r.access_status) {
@@ -90,7 +93,7 @@ export function summarize(r: ShopRow, role: string, owner?: { email: string; pho
     id: r.id, name: s.name, ownerName: s.ownerName, address: s.address, phone: owner?.phone || s.phone || "",
     email: owner?.email ?? "", status: stateOf(r), expiryAt: r.expiry_at, monthlyFee: isOwner ? r.monthly_fee / 100 : 0,
     createdAt: r.created_at, note: isOwner ? r.review_note : "", role,
-    features: parseFeatures(r.features), logo: logoUrl(r), accent: s.accent,
+    features: parseFeatures(r.features), logo: logoUrl(r), accent: s.accent, plan: r.plan ?? "",
   };
 }
 
@@ -125,6 +128,7 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     role,
     status: stateOf(row, now),
     features: featuresOf(row),
+    plan: role === "Owner" && row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
     logo: logoUrl(row),
     staff: staff.results as Shop["staff"],
     orders: (orders.results as OrderRow[]).map(toOrder),
@@ -148,4 +152,17 @@ export async function homePath(user: User) {
   const shops = await myShops(user);
   if (!shops.length) return "/setup";
   return shops.some((r) => canOpen(r, r.role)) ? "/dashboard" : "/business-account";
+}
+
+/** Plans and prices for /pricing, as set by the Super Admin. */
+export async function loadPricing() {
+  const row = await db().prepare("SELECT value FROM platform_settings WHERE key = 'pricing'").first<{ value: string }>();
+  return parsePricing(row?.value);
+}
+
+/** Plan and features a newly created restaurant starts with: the default plan, else the default features. */
+export async function newShopAccess() {
+  const pricing = await loadPricing();
+  const plan = pricing.plans.find((p) => p.id === pricing.defaultPlan);
+  return plan ? { plan: plan.id, features: JSON.stringify(planFeatures(plan.features)) } : { plan: "", features: await defaultFeatures() };
 }

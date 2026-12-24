@@ -1,0 +1,101 @@
+// Subscription plans shown on /pricing. Managed by the Super Admin; stored in platform_settings.
+// A restaurant's features always follow its plan: assigning a plan, or editing what a plan
+// includes, switches the matching modules on and the rest off. Owners pay RestroView by UPI;
+// the Super Admin verifies the payment and activates the plan.
+import { FEATURE_KEYS, type FeatureKey, type Features } from "./model";
+
+export type Plan = {
+  id: string;
+  name: string;
+  tagline: string;
+  /** Rupees per month. 0 = free. */
+  monthly: number;
+  /** Rupees per year; 0 = yearly billing not offered. */
+  yearly: number;
+  features: FeatureKey[];
+  /** Extra selling points shown as bullets, e.g. "Priority WhatsApp support". */
+  extras: string[];
+  popular: boolean;
+  active: boolean;
+};
+
+export type Pricing = {
+  published: boolean;
+  plans: Plan[];
+  /** Monthly price of each module bought on its own (0 or missing = not sold separately). */
+  addons: Partial<Record<FeatureKey, number>>;
+  /** Where owners send subscription payments. */
+  payment: { upi: string; name: string; note: string };
+  /** Plan every new restaurant starts on. Its features are switched on automatically. */
+  defaultPlan: string;
+};
+
+export type PlanRequest = {
+  id: string; shop: string; plan_id: string; plan_name: string; cycle: "monthly" | "yearly"; amount: number;
+  features: string; status: "pending" | "activated" | "declined" | "cancelled"; reference: string; note: string;
+  created_at: number; resolved_at: number;
+};
+
+export const DEFAULT_PRICING: Pricing = {
+  published: false,
+  plans: [
+    { id: "starter", name: "Starter", tagline: "Digital menu and QR ordering for a small café.", monthly: 499, yearly: 4990, features: ["ordering", "billing", "branding"], extras: ["Unlimited menu items", "Your logo & colours on the menu"], popular: false, active: true },
+    { id: "medium", name: "Medium", tagline: "Everything a busy restaurant needs to run the floor.", monthly: 999, yearly: 9990, features: ["ordering", "billing", "staff", "branding"], extras: ["Staff logins for kitchen & waiters", "Priority support"], popular: true, active: true },
+    { id: "premium", name: "Premium", tagline: "All modules, including visit rewards for regulars.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding"], extras: ["Visit rewards & loyalty", "Dedicated onboarding call"], popular: false, active: true },
+  ],
+  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149 },
+  payment: { upi: "", name: "RestroView", note: "" },
+  defaultPlan: "",
+};
+
+const num = (v: unknown, max = 1_000_000) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 100) / 100) : 0; };
+const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+
+/** Validates Super Admin input. Returns clean pricing or an error message. */
+export function sanitizePricing(v: unknown): Pricing | string {
+  const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const rawPlans = Array.isArray(p.plans) ? p.plans.slice(0, 6) : [];
+  const ids = new Set<string>();
+  const plans: Plan[] = [];
+  for (const raw of rawPlans) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const name = text(r.name, 30);
+    if (!name) return "Every plan needs a name.";
+    let id = text(r.id, 24).replace(/[^a-z0-9-]/gi, "").toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24);
+    while (ids.has(id)) id += "-2";
+    ids.add(id);
+    plans.push({
+      id, name, tagline: text(r.tagline, 120), monthly: num(r.monthly), yearly: num(r.yearly),
+      features: FEATURE_KEYS.filter((k) => Array.isArray(r.features) && r.features.includes(k)),
+      extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => text(x, 80)).filter(Boolean).slice(0, 8),
+      popular: r.popular === true, active: r.active !== false,
+    });
+  }
+  // At most one "most popular" badge.
+  let seen = false;
+  for (const plan of plans) { if (plan.popular && !seen) seen = true; else plan.popular = false; }
+  const a = (p.addons ?? {}) as Record<string, unknown>;
+  const addons: Pricing["addons"] = {};
+  for (const k of FEATURE_KEYS) { const price = num(a[k]); if (price > 0) addons[k] = price; }
+  const pay = (p.payment ?? {}) as Record<string, unknown>;
+  const upi = text(pay.upi, 60);
+  if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) return "Enter a valid UPI ID, like restroview@okaxis.";
+  const wanted = text(p.defaultPlan, 24);
+  const defaultPlan = plans.some((x) => x.id === wanted) ? wanted : "";
+  const pricing: Pricing = { published: p.published === true, plans, addons, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200) }, defaultPlan };
+  if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
+  return pricing;
+}
+
+export function parsePricing(raw: string | null | undefined): Pricing {
+  if (!raw) return DEFAULT_PRICING;
+  try { const p = sanitizePricing(JSON.parse(raw)); return typeof p === "string" ? DEFAULT_PRICING : p; } catch { return DEFAULT_PRICING; }
+}
+
+/** Feature switches that match a plan: what it includes is on, everything else is off. */
+export const planFeatures = (keys: readonly string[]): Features =>
+  Object.fromEntries(FEATURE_KEYS.map((k) => [k, keys.includes(k)])) as Features;
+
+export const priceFor = (plan: Plan, cycle: "monthly" | "yearly") => (cycle === "yearly" ? plan.yearly : plan.monthly);
+export const yearlySaving = (plan: Plan) => (plan.yearly > 0 && plan.monthly > 0 ? Math.max(0, Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100)) : 0);
+export const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });

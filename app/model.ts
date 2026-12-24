@@ -80,6 +80,8 @@ export type Shop = Settings & {
   status: string;
   /** Effective features (dependencies applied). */
   features: Features;
+  /** Active subscription plan name (owners only). */
+  plan?: string;
 };
 
 export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;

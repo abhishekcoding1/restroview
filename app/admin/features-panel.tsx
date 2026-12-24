@@ -1,8 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Palette, Receipt, Search, Sparkles, Users, Utensils } from "lucide-react";
+import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Receipt, Search, Sparkles, Users, Utensils } from "lucide-react";
 import type { BusinessSummary } from "../business-access";
 import { CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "../model";
+import { inr, planFeatures, type Pricing } from "../pricing";
 
 const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette };
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];
@@ -11,45 +12,58 @@ const DEFAULTS = "defaults";
 const onCount = (f: Features) => FEATURE_KEYS.filter((k) => effectiveFeatures(f)[k]).length;
 const initials = (name: string) => name.split(" ").filter(Boolean).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
 
-export default function FeaturesPanel({ businesses, defaults, selected, onSelect, onSave }: {
+/**
+ * Feature access follows plans: pick a restaurant's plan and its modules switch on or off
+ * automatically. "New restaurants" sets the plan every new sign-up starts on.
+ */
+export default function FeaturesPanel({ businesses, pricing, defaults, selected, onSelect, onSetPlan, onDefaultPlan, onEditPlans }: {
   businesses: BusinessSummary[];
+  pricing: Pricing;
   defaults: Features;
   selected: string;
   onSelect: (id: string) => void;
-  /** Saves the features of a restaurant, or the defaults when id is empty. */
-  onSave: (id: string, features: Features) => Promise<boolean>;
+  onSetPlan: (id: string, plan: string) => Promise<boolean>;
+  onDefaultPlan: (plan: string) => Promise<boolean>;
+  onEditPlans: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [saving, setSaving] = useState<FeatureKey | "all" | "">("");
+  const [saving, setSaving] = useState("");
+  const plans = pricing.plans;
+  const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? "";
   const visible = useMemo(
-    () => businesses.filter((b) => b.status !== "Removed" && [b.name, b.ownerName, b.email].join(" ").toLowerCase().includes(query.toLowerCase())),
-    [businesses, query],
+    () => businesses.filter((b) => b.status !== "Removed" && [b.name, b.ownerName, b.email, planName(b.plan)].join(" ").toLowerCase().includes(query.toLowerCase())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [businesses, query, plans],
   );
   const business = selected === DEFAULTS ? undefined : businesses.find((b) => b.id === selected);
-  const current = business ? business.features : defaults;
+  const currentPlan = business ? business.plan : pricing.defaultPlan;
+  const plan = plans.find((p) => p.id === currentPlan);
+  const current = business ? business.features : plan ? planFeatures(plan.features) : defaults;
   const effective = effectiveFeatures(current);
 
-  const save = async (next: Features, key: FeatureKey | "all") => {
-    setSaving(key);
-    await onSave(business?.id ?? "", next);
+  const choose = async (id: string) => {
+    if (id === currentPlan) return;
+    setSaving(id || "none");
+    if (business) await onSetPlan(business.id, id);
+    else await onDefaultPlan(id);
     setSaving("");
   };
 
   return (
     <div className="feature-layout">
       <aside className="platform-card feature-list" aria-label="Choose a restaurant">
-        <div className="search"><Search size={17} /><input placeholder="Search restaurants" aria-label="Search restaurants" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+        <div className="search"><Search size={17} /><input placeholder="Search restaurants or plans" aria-label="Search restaurants" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         <button className={"feature-target" + (selected === DEFAULTS ? " selected" : "")} onClick={() => onSelect(DEFAULTS)}>
           <span className="feature-avatar defaults"><Sparkles size={18} /></span>
-          <span className="feature-target-text"><b>New restaurants</b><small>Default for every new sign-up</small></span>
-          <span className="feature-count">{onCount(defaults)}/{FEATURE_KEYS.length}</span>
+          <span className="feature-target-text"><b>New restaurants</b><small>{planName(pricing.defaultPlan) ? `Start on ${planName(pricing.defaultPlan)}` : "Default for every new sign-up"}</small></span>
+          <span className="feature-count">{onCount(plan && !business ? planFeatures(plan.features) : defaults)}/{FEATURE_KEYS.length}</span>
         </button>
         <div className="feature-list-label">RESTAURANTS · {visible.length}</div>
         <div className="feature-targets">
           {visible.map((b) => (
             <button key={b.id} className={"feature-target" + (selected === b.id ? " selected" : "")} onClick={() => onSelect(b.id)}>
               <span className="feature-avatar" style={{ background: b.logo ? "#fff" : b.accent }}>{b.logo ? <img src={b.logo} alt="" /> : initials(b.name)}</span>
-              <span className="feature-target-text"><b>{b.name}</b><small><i className={"status-dot " + b.status.toLowerCase()} /> {b.status} · {b.ownerName}</small></span>
+              <span className="feature-target-text"><b>{b.name}</b><small><i className={"status-dot " + b.status.toLowerCase()} /> {b.status} · {planName(b.plan) || "No plan"}</small></span>
               <span className="feature-count">{onCount(b.features)}/{FEATURE_KEYS.length}</span>
             </button>
           ))}
@@ -63,18 +77,37 @@ export default function FeaturesPanel({ businesses, defaults, selected, onSelect
             ? <span className="feature-avatar large" style={{ background: business.logo ? "#fff" : business.accent }}>{business.logo ? <img src={business.logo} alt="" /> : initials(business.name)}</span>
             : <span className="feature-avatar large defaults"><Sparkles size={24} /></span>}
           <div className="feature-panel-title">
-            <h2>{business ? business.name : "Default features for new restaurants"}</h2>
-            <p>{business ? `${business.ownerName} · ${business.email}` : "Applied automatically when a new restaurant registers. Existing restaurants keep their own settings."}</p>
+            <h2>{business ? business.name : "Plan for new restaurants"}</h2>
+            <p>{business ? `${business.ownerName} · ${business.email}` : "Every new restaurant starts on this plan. Existing restaurants keep their own plan."}</p>
           </div>
           {business && <span className={"access-badge " + business.status.toLowerCase()}>{business.status}</span>}
         </header>
 
+        <div className="plan-picker-wrap">
+          <div className="plan-picker-head">
+            <h3><Crown size={16} /> {business ? "Plan" : "Starting plan"}</h3>
+            <button className="ghost smallbtn" onClick={onEditPlans}>Edit plans & prices</button>
+          </div>
+          {plans.length ? (
+            <div className="plan-picker" role="radiogroup" aria-label="Choose plan">
+              {plans.map((p) => {
+                const on = p.id === currentPlan;
+                return (
+                  <button key={p.id} role="radio" aria-checked={on} className={"plan-pick" + (on ? " on" : "")} disabled={!!saving} onClick={() => choose(p.id)}>
+                    <span className="plan-pick-top"><b>{p.name}</b>{on ? <i><Check size={14} strokeWidth={3} /></i> : saving === p.id ? <small>Saving…</small> : null}</span>
+                    <span className="plan-pick-price">{p.monthly ? <>{inr(p.monthly)}<small>/month</small></> : "Free"}</span>
+                    <span className="plan-pick-count">{p.features.length} of {FEATURE_KEYS.length} modules{!p.active && " · hidden"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : <p className="feature-list-empty">No plans yet. Create plans in Plans &amp; pricing.</p>}
+          {!plan && <p className="plan-picker-note">{business ? "No plan assigned — this restaurant uses the standard features below until you choose a plan." : "No starting plan chosen — new restaurants get every module until you pick one."}</p>}
+        </div>
+
         <div className="feature-summary">
           <div className="feature-meter" aria-hidden="true"><i style={{ width: `${(onCount(current) / FEATURE_KEYS.length) * 100}%` }} /></div>
-          <span><b>{onCount(current)} of {FEATURE_KEYS.length}</b> optional modules active</span>
-          <button className="secondary smallbtn" disabled={!!saving || FEATURE_KEYS.every((k) => current[k])} onClick={() => save({ ordering: true, billing: true, loyalty: true, staff: true, branding: true }, "all")}>
-            <CheckCircle2 size={15} /> Enable all
-          </button>
+          <span><b>{onCount(current)} of {FEATURE_KEYS.length}</b> modules included{plan ? ` in ${plan.name}` : ""}</span>
         </div>
 
         <div className="feature-rows">
@@ -87,13 +120,9 @@ export default function FeaturesPanel({ businesses, defaults, selected, onSelect
                 <div className="feature-row-text">
                   <b>{info.name}</b>
                   <p>{info.description}</p>
-                  {info.requires && <small className={"feature-dep" + (blocked ? " blocked" : "")}><Link2 size={13} /> {blocked ? `Inactive until ${FEATURE_INFO[info.requires].name} is on` : `Requires ${FEATURE_INFO[info.requires].name}`}</small>}
+                  {info.requires && <small className={"feature-dep" + (blocked ? " blocked" : "")}><Link2 size={13} /> {blocked ? `Inactive until ${FEATURE_INFO[info.requires].name} is in the plan` : `Requires ${FEATURE_INFO[info.requires].name}`}</small>}
                 </div>
-                <span className={"feature-state" + (effective[k] ? " on" : "")}>{effective[k] ? "On" : blocked ? "Waiting" : "Off"}</span>
-                <button
-                  className="switch" role="switch" aria-checked={current[k]} data-on={current[k]} aria-label={`${info.name} for ${business?.name ?? "new restaurants"}`}
-                  disabled={!!saving} onClick={() => save({ ...current, [k]: !current[k] }, k)}
-                />
+                <span className={"feature-included" + (effective[k] ? " on" : "")}>{effective[k] ? <><Check size={15} strokeWidth={3} /> Included</> : <><Minus size={15} /> Not in plan</>}</span>
               </div>
             );
           })}
@@ -106,7 +135,7 @@ export default function FeaturesPanel({ businesses, defaults, selected, onSelect
             return <div key={c.name}><span className="feature-icon small"><Icon size={17} /></span><div><b>{c.name}</b><small>{c.description}</small></div></div>;
           })}
         </div>
-        <p className="plat-footnote"><Lock size={15} /> Changes apply immediately. Turned-off modules appear locked in the owner&apos;s dashboard, and guests and staff can no longer use them. No restaurant data is deleted.</p>
+        <p className="plat-footnote"><Lock size={15} /> Modules follow the plan automatically. Change what a plan includes in Plans &amp; pricing and every restaurant on it updates. No restaurant data is deleted when a module turns off.</p>
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
 import { clean, db, getUser, json, sameOrigin } from "../../auth";
-import { defaultFeatures, isValidAccent, isValidLogo } from "../../business-access";
+import { isValidAccent, isValidLogo, newShopAccess } from "../../business-access";
 import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "../../model";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +33,13 @@ export async function POST(req: Request) {
     const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats, token: uid() }));
     const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };
     const shopId = uid();
+    const access = await newShopAccess();
     await db().batch([
       // Guarded insert: a second, concurrent submit creates nothing.
       db().prepare(
-        `INSERT INTO shops (id, owner_id, settings, logo, features, created_at)
-         SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
-      ).bind(shopId, user.id, JSON.stringify(settings), logo, await defaultFeatures(), Date.now(), user.id),
+        `INSERT INTO shops (id, owner_id, settings, logo, features, plan, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
+      ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, Date.now(), user.id),
       ...tables.map((t) =>
         db().prepare("INSERT INTO table_links (token, shop) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?)").bind(t.token, shopId, shopId),
       ),
