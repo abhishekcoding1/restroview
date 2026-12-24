@@ -1,0 +1,50 @@
+import { clean, db, getUser, json, sameOrigin } from "../../auth";
+import { defaultFeatures, isValidAccent, isValidLogo } from "../../business-access";
+import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "../../model";
+
+export const dynamic = "force-dynamic";
+
+const MAX_SETUP_TABLES = 50;
+
+/**
+ * First-time restaurant setup, after the owner has created an account.
+ * Creates the restaurant (pending approval) with its brand and starter tables.
+ */
+export async function POST(req: Request) {
+  if (!sameOrigin(req)) return json({ error: "Invalid request origin." }, 403);
+  const user = await getUser();
+  if (!user) return json({ error: "Please sign in." }, 401);
+  if (user.isAdmin) return json({ error: "Administrators don't need a restaurant." }, 403);
+  try {
+    const p = (await req.json()) as Record<string, unknown>;
+    const name = clean(p.restaurant), address = clean(p.address, 200), phone = clean(p.phone, 20) || user.phone;
+    if (!name) return json({ error: "Please enter your restaurant's name." }, 400);
+    if (!address) return json({ error: "Please enter your restaurant's address." }, 400);
+    if (!/^[0-9+\-\s]{10,20}$/.test(phone)) return json({ error: "Please enter a valid contact number." }, 400);
+    const accent = isValidAccent(p.accent) ? String(p.accent) : DEFAULT_ACCENT;
+    const logo = typeof p.logo === "string" ? p.logo : "";
+    if (logo && !isValidLogo(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
+    const count = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
+    const seats = Math.max(1, Math.min(20, Math.floor(Number(p.seats) || 4)));
+
+    const already = await db().prepare("SELECT 1 FROM shops WHERE owner_id = ?").bind(user.id).first();
+    if (already) return json({ redirect: "/dashboard" }, 200);
+
+    const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats, token: uid() }));
+    const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };
+    const shopId = uid();
+    await db().batch([
+      // Guarded insert: a second, concurrent submit creates nothing.
+      db().prepare(
+        `INSERT INTO shops (id, owner_id, settings, logo, features, created_at)
+         SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
+      ).bind(shopId, user.id, JSON.stringify(settings), logo, await defaultFeatures(), Date.now(), user.id),
+      ...tables.map((t) =>
+        db().prepare("INSERT INTO table_links (token, shop) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?)").bind(t.token, shopId, shopId),
+      ),
+    ]);
+    return json({ redirect: "/dashboard" }, 201);
+  } catch {
+    return json({ error: "Could not set up your restaurant. Please try again." }, 500);
+  }
+}

@@ -30,10 +30,12 @@ Access is enforced on the server: an expired, suspended or removed restaurant lo
 app/
   page.tsx                landing page
   login/ signup/          account pages (account-screen.tsx, auth-form.tsx)
+  setup/                  first-time restaurant setup wizard, shown after sign-up
   business-account/       owner: application status, change password
   dashboard/ workspace.tsx  restaurant dashboard + customer QR menu
   admin/                  Super Admin panel
-  api/auth/*              signup, login, logout, change password
+  api/auth/*              signup (account only), login, logout, change password
+  api/setup               creates the owner's first restaurant with brand and tables
   api/workspace           dashboard and customer ordering API
   api/admin               Super Admin API
   api/business-account    owner applications
@@ -59,7 +61,7 @@ npm run dev                  # http://localhost:5173
 
 Then:
 
-1. Open `/signup` and register a test restaurant (it starts as **Pending**).
+1. Open `/signup` to create an account, then finish the setup wizard at `/setup` (the restaurant starts as **Pending**).
 2. Log in as the Super Admin at `/login` → approve it with a fee and expiry date.
 3. Log in as the owner → add menu items, tables and staff → open a table's QR / customer preview and place an order.
 

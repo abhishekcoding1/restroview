@@ -137,3 +137,11 @@ export const dayEndIndia = (date: string) => {
   const formatted = Number.isFinite(end) ? new Date(end + 19800000).toISOString().slice(0, 10) : "";
   return formatted === date ? end : NaN;
 };
+
+/** Where a signed-in user should land: admin panel, first-time setup, dashboard or business list. */
+export async function homePath(user: User) {
+  if (user.isAdmin) return "/admin";
+  const shops = await myShops(user);
+  if (!shops.length) return "/setup";
+  return shops.some((r) => canOpen(r, r.role)) ? "/dashboard" : "/business-account";
+}
