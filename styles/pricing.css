@@ -99,3 +99,18 @@ img.pricing-qr{image-rendering:auto;object-fit:contain;background:#fff;border:1p
 
 @media(max-width:1000px){.pricing-grid{grid-template-columns:1fr;max-width:520px}.pricing-hero h1{font-size:40px}.pricing-addons{grid-template-columns:1fr}.pricing-steps ol{grid-template-columns:1fr}}
 @media(max-width:560px){.pricing-hero{padding:40px 0 24px}.pricing-hero h1{font-size:32px;letter-spacing:-1.2px}.pricing-hero>.landing-wrap>p{font-size:15.5px}.pricing-pay{flex-direction:column;text-align:center}.cycle-toggle button{padding:9px 14px}.pricing-page .pricing-compare,.pricing-page .pricing-addons,.pricing-page .pricing-steps,.pricing-page .pricing-faq{padding-top:48px}.pricing-page .pricing-faq{padding-bottom:64px}}
+/* Checkout modal */
+.checkout{display:flex;flex-direction:column;gap:14px}
+.checkout-plan{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;background:linear-gradient(135deg,#18364a,#0b2a43);color:#fff}
+.checkout-plan b{display:block;font-size:17px}.checkout-plan small{display:block;color:#c9d6df;font-size:13px;margin-top:2px}
+.checkout-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#f4ae1f;color:#18364a;flex-shrink:0}
+.checkout-includes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.checkout-includes li{display:flex;align-items:center;gap:7px;font-size:13.5px;color:#3c5466}.checkout-includes svg{color:#2a9d62;flex-shrink:0}
+.checkout-total{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0 2px;border-top:1px dashed #d8e1e8}
+.checkout-total span{font-weight:700;color:#142d3e}.checkout-total small{font-weight:500;color:#6b7c89;margin-left:4px}
+.checkout-total b{font-size:26px;letter-spacing:-.6px;color:#142d3e}
+.checkout .pricing-pay{margin-bottom:0}
+.checkout-note{margin:0}
+.checkout-cta{height:50px;font-size:16px}
+.checkout-foot{margin:-4px 0 0;text-align:center;font-size:12.5px;color:#6b7c89;line-height:1.5}
+@media(max-width:420px){.checkout-includes{grid-template-columns:1fr}}

@@ -60,7 +60,6 @@ export default function PricingView({ published, plans, addons, viewer }: {
   const [payment, setPayment] = useState<Payment | null>(null);
   const [choice, setChoice] = useState<Plan | null>(null);
   const [shopId, setShopId] = useState("");
-  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
@@ -118,7 +117,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
     if (owner && !owner.shops.length) return <a className="plan-cta" href="/setup">Finish restaurant setup</a>;
     if (shop?.plan === p.id && shop.status === "Active") return <span className="plan-cta current"><BadgeCheck size={16} /> Current plan</span>;
     if (pending?.plan_id === p.id) return <span className="plan-cta current"><Clock3 size={16} /> Awaiting activation</span>;
-    return <button className="plan-cta" onClick={() => { setChoice(p); setReference(""); setError(""); setSent(""); setSentTitle("Request sent"); }}>Choose {p.name} <ArrowRight size={16} /></button>;
+    return <button className="plan-cta" onClick={() => { setChoice(p); setError(""); setSent(""); setSentTitle("Request sent"); }}>Choose {p.name} <ArrowRight size={16} /></button>;
   };
 
   if (!published) {
@@ -214,7 +213,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
           <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing for your restaurant.</p></li>
           {payment?.online
             ? <li><span><Wallet size={20} /></span><b>Pay online</b><p>Pay securely by card, UPI or netbanking through Razorpay.</p></li>
-            : <li><span><Wallet size={20} /></span><b>Pay by UPI</b><p>Scan the QR and pay RestroView. Add the transaction ID so we can match it.</p></li>}
+            : <li><span><Wallet size={20} /></span><b>Pay at checkout</b><p>Scan the UPI QR at checkout and tap “I&apos;ve paid”. That&apos;s it.</p></li>}
           <li><span><CheckCircle2 size={20} /></span><b>Your modules switch on</b><p>{payment?.online ? "Right after payment, your plan's features turn on automatically." : "Once the payment is verified, your plan's features turn on automatically."}</p></li>
         </ol>
       </section>
@@ -230,7 +229,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
       {choice && shop && (
         <div className="modalback" onClick={() => !busy && setChoice(null)}>
           <section className="modal pricing-modal" role="dialog" aria-modal="true" aria-label={`Choose ${choice.name}`} onClick={(e) => e.stopPropagation()}>
-            <div className="modalhead"><h2>{sent ? sentTitle : `${choice.name} plan`}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
+            <div className="modalhead"><h2>{sent ? sentTitle : "Checkout"}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
             {sent ? (
               <div className="pricing-sent">
                 <CheckCircle2 size={44} />
@@ -239,15 +238,16 @@ export default function PricingView({ published, plans, addons, viewer }: {
               </div>
             ) : (
               <>
-                <div className="pricing-modal-sum">
-                  <div><small>Restaurant</small><b>{shop.name}</b></div>
-                  <div><small>{cycleOf(choice) === "yearly" ? "Yearly" : "Monthly"} price</small><b>{inr(priceFor(choice, cycleOf(choice)))}</b></div>
-                </div>
-                <PaymentOptions
-                  plan={choice} amount={priceFor(choice, cycleOf(choice))} payment={payment} busy={busy} error={error}
-                  reference={reference} onReference={setReference} onPayOnline={() => payOnline(choice)}
-                  onRequest={async () => {
-                    if (await send("request", { plan: choice.id, cycle: cycleOf(choice), reference })) { setSentTitle("Request sent"); setSent(`We've received your request for ${choice.name}. Your modules switch on as soon as the payment is verified.`); }
+                <Checkout
+                  plan={choice} cycle={cycleOf(choice)} restaurant={shop.name} amount={priceFor(choice, cycleOf(choice))} payment={payment}
+                  busy={busy} error={error} onPayOnline={() => payOnline(choice)}
+                  onBuy={async (paid) => {
+                    if (await send("request", { plan: choice.id, cycle: cycleOf(choice), reference: "" })) {
+                      setSentTitle(paid ? "Thank you!" : "Order placed");
+                      setSent(paid
+                        ? `We'll switch on ${choice.name} for ${shop.name} as soon as your payment is verified.`
+                        : `Your ${choice.name} order for ${shop.name} is placed. RestroView will contact you to complete the payment, then your plan switches on.`);
+                    }
                   }}
                 />
               </>
@@ -259,46 +259,53 @@ export default function PricingView({ published, plans, addons, viewer }: {
   );
 }
 
-/** Ways to pay for a plan: Razorpay (when connected) and/or manual UPI that the Super Admin verifies. */
-function PaymentOptions({ plan, amount, payment, busy, error, reference, onReference, onPayOnline, onRequest }: {
-  plan: Plan; amount: number; payment: Payment | null; busy: boolean; error: string; reference: string;
-  onReference: (v: string) => void; onPayOnline: () => void; onRequest: () => void;
+/**
+ * One-step checkout for a plan. Razorpay (when connected) takes the payment and activates the plan
+ * straight away. Otherwise the owner pays RestroView's UPI and taps once; the Super Admin verifies.
+ */
+function Checkout({ plan, cycle, restaurant, amount, payment, busy, error, onPayOnline, onBuy }: {
+  plan: Plan; cycle: Cycle; restaurant: string; amount: number; payment: Payment | null; busy: boolean; error: string;
+  onPayOnline: () => void; onBuy: (paid: boolean) => void;
 }) {
   const online = amount > 0 && !!payment?.online;
-  const manual = !!(payment?.upi || payment?.qr);
+  const manual = amount > 0 && !online && !!(payment?.upi || payment?.qr);
   const link = payment?.upi ? upiLink(payment.upi, payment.name, amount, plan.name + " plan") : "";
   return (
-    <>
-      {online && (
-        <div className="pricing-online">
-          <button className="primary wide" disabled={busy} onClick={onPayOnline}><CreditCard size={17} /> {busy ? "Opening payment…" : `Pay ${inr(amount)} online`}</button>
-          <small>Card, UPI, netbanking or wallet · secured by Razorpay · your plan switches on right after payment</small>
+    <div className="checkout">
+      <div className="checkout-plan">
+        <span className="checkout-icon"><Crown size={20} /></span>
+        <div><b>{plan.name} plan</b><small>{restaurant} · billed {cycle}</small></div>
+      </div>
+      <ul className="checkout-includes">
+        {plan.features.map((k) => <li key={k}><Check size={15} /> {FEATURE_INFO[k].name}</li>)}
+      </ul>
+      <div className="checkout-total"><span>Total <small>for {cycle === "yearly" ? "1 year" : "1 month"}</small></span><b>{inr(amount)}</b></div>
+
+      {manual && (
+        <div className="pricing-pay">
+          {payment?.qr ? <img className="pricing-qr" src={payment.qr} alt={`UPI scanner of ${payment.name}`} /> : <QrCode text={link} />}
+          <div>
+            <b>Scan & pay {inr(amount)}</b>
+            <small>Any UPI app · to {payment!.name}</small>
+            {link && <a className="secondary smallbtn" href={link}><Smartphone size={15} /> Open UPI app</a>}
+          </div>
         </div>
       )}
-      {online && manual && <div className="pricing-or"><span>or pay by UPI</span></div>}
-      {(!online || manual) && (
-        <>
-          {amount > 0 && (manual ? (
-            <div className="pricing-pay">
-              {payment?.qr ? <img className="pricing-qr" src={payment.qr} alt={`UPI scanner of ${payment.name}`} /> : <QrCode text={link} />}
-              <div>
-                <b>Scan & pay {inr(amount)}</b>
-                <small>To {payment!.name}{payment!.upi ? " · " + payment!.upi : ""}</small>
-                {link && <a className="secondary smallbtn" href={link}><Smartphone size={15} /> Open UPI app</a>}
-              </div>
-            </div>
-          ) : <p className="notice">Payment details will be shared with you by RestroView after you send this request.</p>)}
-          {payment?.note && <p className="muted">{payment.note}</p>}
-          {amount > 0 && (
-            <label className="field"><span>UPI transaction ID (optional)</span><input value={reference} maxLength={80} placeholder="e.g. 4271 8890 1234" onChange={(e) => onReference(e.target.value)} /></label>
-          )}
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className={(online ? "secondary" : "primary") + " wide"} disabled={busy} onClick={onRequest}>
-            {busy && !online ? "Sending…" : amount > 0 ? "I've paid by UPI — send request" : "Request this plan"}
-          </button>
-        </>
+      {payment?.note && <p className="muted checkout-note">{payment.note}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {online ? (
+        <button className="primary wide checkout-cta" disabled={busy} onClick={onPayOnline}><CreditCard size={17} /> {busy ? "Opening payment…" : `Pay ${inr(amount)}`}</button>
+      ) : (
+        <button className="primary wide checkout-cta" disabled={busy} onClick={() => onBuy(manual)}>
+          {busy ? "Please wait…" : amount === 0 ? `Start ${plan.name}` : manual ? "I've paid" : `Buy ${plan.name} · ${inr(amount)}`}
+        </button>
       )}
-      {online && !manual && error && <p className="error" role="alert">{error}</p>}
-    </>
+      <p className="checkout-foot">
+        {online ? "Secure checkout by Razorpay · UPI, cards, netbanking · plan switches on right after payment"
+          : manual ? "Pay with the QR above, then tap the button. Your plan switches on once we see the payment."
+            : amount === 0 ? "No payment needed." : "No payment now. We'll contact you to complete it."}
+      </p>
+    </div>
   );
 }
