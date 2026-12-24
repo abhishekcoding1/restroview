@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 class UserError extends Error {}
 const fail = (message: string): never => { throw new UserError(message); };
 const VISIT_WINDOW = 6 * 60 * 60 * 1000; // diners at the same table within 6h share one bill
-const UNAVAILABLE = "This restaurant is currently unavailable. Please contact TableTap.";
+const UNAVAILABLE = "This restaurant is currently unavailable. Please contact RestroView.";
 
 /** Rejects actions for features the Super Admin has turned off for this restaurant. */
 const need = (on: boolean, feature: string) => { if (!on) fail(`${feature} is not enabled for this restaurant.`); };

@@ -40,7 +40,7 @@ async function hashPassword(password) {
 
 const sql = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
-console.log(`\nTableTap — create Super Admin (${remote ? "LIVE database" : "local database"})\n`);
+console.log(`\nRestroView — create Super Admin (${remote ? "LIVE database" : "local database"})\n`);
 const name = await ask("Your name: ");
 const email = (await ask("Admin email: ")).toLowerCase();
 const password = await ask("Password (min 8 characters): ", { hidden: true });
@@ -57,7 +57,7 @@ const statement =
   `VALUES (${sql(id)}, ${sql(email)}, ${sql(name)}, ${sql(await hashPassword(password))}, 1, ${Date.now()}) ` +
   `ON CONFLICT (email) DO UPDATE SET is_admin = 1, name = excluded.name, password_hash = excluded.password_hash;\n`;
 
-const dir = mkdtempSync(join(tmpdir(), "tabletap-"));
+const dir = mkdtempSync(join(tmpdir(), "restroview-"));
 const file = join(dir, "admin.sql");
 writeFileSync(file, statement);
 try {

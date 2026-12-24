@@ -20,9 +20,9 @@ export default async function AccountScreen({ mode }: { mode: "login" | "signup"
           <section className="account-illustration">
             <div className="account-illo-content">
               <div className="account-logo"><ScanLine size={31} /></div>
-              <p className="account-eyebrow">TABLETAP FOR RESTAURANTS</p>
+              <p className="account-eyebrow">RESTROVIEW FOR RESTAURANTS</p>
               <h2>{signup ? "Your restaurant, ready for smarter service." : "Your whole restaurant, in one place."}</h2>
-              <p>{signup ? "Register once and your dashboard opens right away. Set up your menu and tables now — guests can order as soon as TableTap approves your restaurant." : "Manage your tables, orders, staff and billing from one dashboard."}</p>
+              <p>{signup ? "Register once and your dashboard opens right away. Set up your menu and tables now — guests can order as soon as RestroView approves your restaurant." : "Manage your tables, orders, staff and billing from one dashboard."}</p>
               <div className="account-mini-ui">
                 <div className="account-mini-header"><span className="account-mini-icon"><Store size={21} /></span><div><b>Your restaurant</b><small>Owner workspace</small></div><ShieldCheck size={21} /></div>
                 <div className="account-mini-grid">{features.map(([Icon, label]) => <div key={label}><Icon size={19} /><span>{label}</span></div>)}</div>
@@ -38,8 +38,8 @@ export default async function AccountScreen({ mode }: { mode: "login" | "signup"
               <h1>{signup ? "Register your restaurant" : "Welcome back"}</h1>
               <p className="account-subtitle">{signup ? "Create your owner account and start setting up straight away." : "Log in as a restaurant owner, staff member or administrator."}</p>
               <AuthForm mode={mode} />
-              <p className="account-note">{signup ? "Staff members don't need to sign up — the restaurant owner creates their login." : "Forgot your password? Staff can ask their restaurant owner; owners can contact TableTap support."}</p>
-              <p className="account-switch">{signup ? "Already registered?" : "New to TableTap?"} <a href={signup ? "/login" : "/signup"}>{signup ? "Log in" : "Register your restaurant"}</a></p>
+              <p className="account-note">{signup ? "Staff members don't need to sign up — the restaurant owner creates their login." : "Forgot your password? Staff can ask their restaurant owner; owners can contact RestroView support."}</p>
+              <p className="account-switch">{signup ? "Already registered?" : "New to RestroView?"} <a href={signup ? "/login" : "/signup"}>{signup ? "Log in" : "Register your restaurant"}</a></p>
             </div>
           </section>
         </div>

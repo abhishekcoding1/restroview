@@ -4,7 +4,7 @@ import { canOpen, myShops } from "../business-access";
 import Workspace from "../workspace";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Dashboard | TableTap" };
+export const metadata = { title: "Dashboard | RestroView" };
 
 export default async function Dashboard() {
   const user = await requireUser();

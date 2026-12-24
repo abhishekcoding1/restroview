@@ -101,3 +101,7 @@ nav button.locked.selected{background:#f1f4f6;color:#5b6c79}
 .theme-swatches{grid-template-columns:repeat(5,minmax(0,1fr))}
 .lockedpanel{padding:34px 18px;margin:10px auto}
 }
+
+/* "restroview." is longer than the old wordmark: keep it inside the sidebar. */
+.brand strong{font-size:27px;letter-spacing:-1.6px}
+@media(max-width:1250px){.brand strong{font-size:24px;letter-spacing:-1.3px}.brand{gap:7px;padding:0 4px}}

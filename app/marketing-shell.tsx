@@ -2,7 +2,7 @@ import { Menu, ScanLine } from "lucide-react";
 import SignOutButton from "./sign-out";
 
 export function Brand() {
-  return <a href="/" className="landing-brand" aria-label="TableTap home"><span className="landing-logo"><ScanLine size={26} strokeWidth={2.4} /></span><b>table<span>tap.</span></b></a>;
+  return <a href="/" className="landing-brand" aria-label="RestroView home"><span className="landing-logo"><ScanLine size={26} strokeWidth={2.4} /></span><b>restro<span>view.</span></b></a>;
 }
 
 const links = [["Home", "/"], ["Features", "/#features"], ["How it works", "/#how-it-works"], ["For restaurants", "/#your-brand"]];
@@ -31,7 +31,7 @@ export function MarketingFooter({ signedIn = false }: { signedIn?: boolean }) {
         <div className="footer-col"><h3>Restaurants</h3><a href="/#your-brand">For restaurant owners</a><a href="/#features">QR menu &amp; ordering</a><a href="/#features">Billing &amp; loyalty</a></div>
         <div className="footer-col"><h3>Account</h3>{signedIn ? <><a href="/dashboard">My dashboard</a><SignOutButton className="footer-signout" /></> : <><a href="/login">Log in</a><a href="/signup">Register your restaurant</a></>}</div>
       </div>
-      <div className="landing-wrap footer-bottom"><span>© {new Date().getUTCFullYear()} TableTap. All rights reserved.</span><a href="/">Back to home</a></div>
+      <div className="landing-wrap footer-bottom"><span>© {new Date().getUTCFullYear()} RestroView. All rights reserved.</span><a href="/">Back to home</a></div>
     </footer>
   );
 }

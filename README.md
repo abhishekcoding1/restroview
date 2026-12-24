@@ -1,8 +1,8 @@
-# TableTap
+# RestroView
 
 QR-code ordering for restaurants and cafés. Diners scan a table QR, order from their phone and pay to the restaurant's UPI ID; the kitchen sees orders live, staff confirm payments, and returning guests collect visit stamps.
 
-TableTap is multi-restaurant: owners register, the platform **Super Admin** approves them and manages subscriptions.
+RestroView is multi-restaurant: owners register, the platform **Super Admin** approves them and manages subscriptions.
 
 ## Features
 
@@ -76,7 +76,7 @@ Then:
    npm run deploy
    npm run admin:create -- --remote
    ```
-   Your site will be live at `https://tabletap.<your-subdomain>.workers.dev`. A custom domain can be added in the Cloudflare dashboard.
+   Your site will be live at `https://restroview.<your-subdomain>.workers.dev`. A custom domain can be added in the Cloudflare dashboard.
 
 ### Automatic deploys from GitHub
 

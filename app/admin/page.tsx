@@ -3,7 +3,7 @@ import { requireUser } from "../auth";
 import AdminScreen from "./screen";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Super Admin | TableTap" };
+export const metadata = { title: "Super Admin | RestroView" };
 
 export default async function Page() {
   const user = await requireUser();
