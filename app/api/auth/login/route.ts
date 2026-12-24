@@ -1,5 +1,5 @@
-import { attemptLogin, createSession, json, normalizeEmail, sameOrigin } from "../../../auth";
-import { homePath } from "../../../business-access";
+import { attemptLogin, createSession, json, normalizeEmail, sameOrigin } from "@/lib/auth";
+import { homePath } from "@/lib/business-access";
 
 export const dynamic = "force-dynamic";
 

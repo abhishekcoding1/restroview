@@ -1,4 +1,4 @@
-import { createSession, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, validPassword, verifyPassword } from "../../../auth";
+import { createSession, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, validPassword, verifyPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 

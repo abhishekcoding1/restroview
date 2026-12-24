@@ -1,4 +1,4 @@
-import { destroySession, sameOrigin } from "../../../auth";
+import { destroySession, sameOrigin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 

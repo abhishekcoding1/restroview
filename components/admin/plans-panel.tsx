@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Plus, Star, Trash2, Wallet, X } from "lucide-react";
-import type { BusinessSummary } from "../business-access";
-import { FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "../model";
-import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing } from "../pricing";
+import type { BusinessSummary } from "@/lib/business-access";
+import { FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
+import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing } from "@/lib/pricing";
 
 const date = (v: number) => (v ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(v) : "—");
 const blankPlan = (n: number): Plan => ({ id: "", name: `Plan ${n}`, tagline: "", monthly: 0, yearly: 0, features: ["ordering"], extras: [], popular: false, active: true });

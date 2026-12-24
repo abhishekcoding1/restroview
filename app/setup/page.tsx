@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "../auth";
-import { homePath } from "../business-access";
-import SetupWizard from "./wizard";
-import "../landing.css";
-import "./setup.css";
+import { requireUser } from "@/lib/auth";
+import { homePath } from "@/lib/business-access";
+import SetupWizard from "@/components/setup/setup-wizard";
+import "@/styles/landing.css";
+import "@/styles/setup.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Set up your restaurant | RestroView" };

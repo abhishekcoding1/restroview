@@ -1,6 +1,6 @@
-import { clean, db, getUser, json, sameOrigin } from "../../auth";
-import { isValidAccent, isValidLogo, newShopAccess } from "../../business-access";
-import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "../../model";
+import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
+import { isValidAccent, isValidLogo, newShopAccess } from "@/lib/business-access";
+import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/model";
 
 export const dynamic = "force-dynamic";
 

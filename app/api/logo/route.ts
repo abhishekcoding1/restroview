@@ -1,4 +1,4 @@
-import { db } from "../../auth";
+import { db } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 

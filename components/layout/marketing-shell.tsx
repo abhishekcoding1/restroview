@@ -1,5 +1,5 @@
 import { Menu } from "lucide-react";
-import { BrandIcon } from "./brand-mark";
+import { BrandIcon } from "@/components/brand/brand-mark";
 import SignOutButton from "./sign-out";
 
 export function Brand() {

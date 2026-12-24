@@ -1,9 +1,9 @@
-import { getUser } from "../auth";
-import { loadPricing } from "../business-access";
-import { MarketingFooter, MarketingHeader } from "../marketing-shell";
-import PricingView from "./pricing-view";
-import "../landing.css";
-import "./pricing.css";
+import { getUser } from "@/lib/auth";
+import { loadPricing } from "@/lib/business-access";
+import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
+import PricingView from "@/components/pricing/pricing-view";
+import "@/styles/landing.css";
+import "@/styles/pricing.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pricing | RestroView", description: "Simple monthly and yearly plans for restaurants and cafés. Pick the modules you need." };

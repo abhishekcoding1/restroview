@@ -1,14 +1,14 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {House,LayoutDashboard,ClipboardList,Utensils,Grid2X2,Users,Receipt,Gift,Settings,Plus,ChevronDown,ChevronRight,ScanLine,Clock3,CheckCircle2,ArrowUpRight,Wallet,Menu,Search,X,Download,Copy,ChevronLeft,Minus,Check,Eye,RefreshCw,Trash2,Smartphone,Info,KeyRound,Lock,Palette,Printer,ReceiptText,Crown} from "lucide-react";
-import SignOutButton from "./sign-out";
-import {BrandIcon,BrandLoader} from "./brand-mark";
-import type {Shop,Table,MenuItem,Order,Bill,FeatureKey} from "./model";
-import {subtotal,itemsTotal,uid,STAFF_ROLES,FEATURE_INFO,DEFAULT_ACCENT,themeName} from "./model";
-import {computeBill,taxConfigOf,upiLink,type TaxConfig,type BillBreakdown} from "./billing";
+import SignOutButton from "@/components/layout/sign-out";
+import {BrandIcon,BrandLoader} from "@/components/brand/brand-mark";
+import type {Shop,Table,MenuItem,Order,Bill,FeatureKey} from "@/lib/model";
+import {subtotal,itemsTotal,uid,STAFF_ROLES,FEATURE_INFO,DEFAULT_ACCENT,themeName} from "@/lib/model";
+import {computeBill,taxConfigOf,upiLink,type TaxConfig,type BillBreakdown} from "@/lib/billing";
 import {BillSummary,Invoice,TaxSettings,billItems} from "./bill-view";
-import {LogoPicker,ThemePicker} from "./brand-inputs";
-import {qrMatrix} from "./qr";
+import {LogoPicker,ThemePicker} from "@/components/brand/brand-inputs";
+import {qrMatrix} from "@/lib/qr";
 type Workspace=Shop&{role:string};
 /** Dashboard pages that belong to an optional feature. */
 const pageFeature:Record<string,FeatureKey|undefined>={'Live orders':'ordering','Billing':'billing','Loyalty':'loyalty','Staff':'staff'};

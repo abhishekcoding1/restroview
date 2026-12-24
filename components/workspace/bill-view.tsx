@@ -1,8 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import { CheckCircle2, Clock3, Info, Percent, Receipt, ReceiptText, Sparkles } from "lucide-react";
-import { computeBill, GST_RATES, GSTIN_RE, invoiceNumber, SERVICE_PRESETS, type BillBreakdown, type TaxConfig } from "./billing";
-import type { Line, Order } from "./model";
+import { computeBill, GST_RATES, GSTIN_RE, invoiceNumber, SERVICE_PRESETS, type BillBreakdown, type TaxConfig } from "@/lib/billing";
+import type { Line, Order } from "@/lib/model";
 
 const money = (n: number) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signed = (n: number) => (n < 0 ? "− " : "") + money(Math.abs(n));

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "../auth";
-import AdminScreen from "./screen";
+import { requireUser } from "@/lib/auth";
+import AdminScreen from "@/components/admin/admin-screen";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Super Admin | RestroView" };

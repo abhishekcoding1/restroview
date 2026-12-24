@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 import { Check, ImagePlus, Palette, Trash2 } from "lucide-react";
-import { THEMES, themeName } from "./model";
+import { THEMES, themeName } from "@/lib/model";
 
 export const MAX_LOGO_BYTES = 180_000;
 

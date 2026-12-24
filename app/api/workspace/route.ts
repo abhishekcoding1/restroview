@@ -1,12 +1,12 @@
 import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
-} from "../../auth";
+} from "@/lib/auth";
 import {
   canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, isValidLogo, loadWorkspace, logoUrl, myShops, parseSettings,
   stateOf, toBill, toOrder, type ShopRow,
-} from "../../business-access";
-import { DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "../../model";
-import { computeBill, sanitizeTaxes, taxConfigOf } from "../../billing";
+} from "@/lib/business-access";
+import { DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
+import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 

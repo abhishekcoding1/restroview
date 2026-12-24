@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "../auth";
-import { homePath } from "../business-access";
-import Workspace from "../workspace";
+import { requireUser } from "@/lib/auth";
+import { homePath } from "@/lib/business-access";
+import Workspace from "@/components/workspace/workspace";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard | RestroView" };

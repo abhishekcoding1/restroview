@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "../auth";
-import { homePath } from "../business-access";
-import BusinessAccount from "./screen";
+import { requireUser } from "@/lib/auth";
+import { homePath } from "@/lib/business-access";
+import BusinessAccount from "@/components/account/business-account-screen";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Businesses | RestroView" };

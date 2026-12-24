@@ -1,9 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Receipt, Search, Sparkles, Users, Utensils } from "lucide-react";
-import type { BusinessSummary } from "../business-access";
-import { CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "../model";
-import { inr, planFeatures, type Pricing } from "../pricing";
+import type { BusinessSummary } from "@/lib/business-access";
+import { CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/model";
+import { inr, planFeatures, type Pricing } from "@/lib/pricing";
 
 const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette };
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];

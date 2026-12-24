@@ -1,7 +1,7 @@
-import { clean, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, temporaryPassword } from "../../auth";
-import { dayEndIndia, defaultFeatures, loadPricing, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "../../business-access";
-import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "../../pricing";
-import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "../../model";
+import { clean, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, temporaryPassword } from "@/lib/auth";
+import { dayEndIndia, defaultFeatures, loadPricing, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
+import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "@/lib/pricing";
+import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "@/lib/model";
 
 export const dynamic = "force-dynamic";
 

@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { CheckCircle2, ClipboardList, Grid2X2, KeyRound, Palette, QrCode, Smartphone, Store, UserRound } from "lucide-react";
-import { BrandIcon } from "./brand-mark";
-import { getUser } from "./auth";
-import { homePath } from "./business-access";
+import { BrandIcon } from "@/components/brand/brand-mark";
+import { getUser } from "@/lib/auth";
+import { homePath } from "@/lib/business-access";
 import AuthForm from "./auth-form";
-import { MarketingFooter, MarketingHeader } from "./marketing-shell";
-import "./landing.css";
-import "./account.css";
+import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
+import "@/styles/landing.css";
+import "@/styles/account.css";
 
 const journey = [
   { icon: UserRound, title: "Create your account", text: "Name, email and a password." },

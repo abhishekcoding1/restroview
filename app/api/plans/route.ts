@@ -1,7 +1,7 @@
-import { clean, db, getUser, json, sameOrigin } from "../../auth";
-import { loadPricing, parseSettings, stateOf, type ShopRow } from "../../business-access";
-import { uid } from "../../model";
-import { priceFor, type PlanRequest } from "../../pricing";
+import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
+import { loadPricing, parseSettings, stateOf, type ShopRow } from "@/lib/business-access";
+import { uid } from "@/lib/model";
+import { priceFor, type PlanRequest } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 

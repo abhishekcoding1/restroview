@@ -1,9 +1,9 @@
 import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, ChefHat, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck} from "lucide-react";
-import {getUser} from "./auth";
-import {BrandIcon} from "./brand-mark";
-import {MarketingHeader,MarketingFooter} from "./marketing-shell";
-import Workspace from "./workspace";
-import "./landing.css";
+import {getUser} from "@/lib/auth";
+import {BrandIcon} from "@/components/brand/brand-mark";
+import {MarketingHeader,MarketingFooter} from "@/components/layout/marketing-shell";
+import Workspace from "@/components/workspace/workspace";
+import "@/styles/landing.css";
 export const dynamic = "force-dynamic";
 
 function ProductPreview(){return <div className="product-preview" aria-label="Illustration of the restaurant workspace and customer ordering experience">

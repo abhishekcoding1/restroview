@@ -27,26 +27,49 @@ Access is enforced on the server: an expired, suspended or removed restaurant lo
 ## Project structure
 
 ```
-app/
-  page.tsx                landing page
-  login/ signup/          account pages (account-screen.tsx, auth-form.tsx)
-  setup/                  first-time restaurant setup wizard, shown after sign-up
-  business-account/       owner: application status, change password
-  dashboard/ workspace.tsx  restaurant dashboard + customer QR menu
-  admin/                  Super Admin panel
-  api/auth/*              signup (account only), login, logout, change password
-  api/setup               creates the owner's first restaurant with brand and tables
-  api/workspace           dashboard and customer ordering API
-  api/admin               Super Admin API
-  api/business-account    owner applications
-  api/logo                serves restaurant logos
-  auth.ts                 sessions, password hashing
-  business-access.ts      restaurant access rules and data loading
-  model.ts                shared types
-migrations/               D1 database schema
-scripts/create-admin.mjs  creates the Super Admin account
-worker/index.ts           Worker entry (adds security headers)
+app/                         Routes only: pages and API endpoints
+  page.tsx                   landing page (/) and customer QR menu (/?t=token)
+  layout.tsx                 root HTML, fonts, favicons
+  login/  signup/            account pages
+  setup/                     first-time restaurant setup wizard
+  dashboard/                 restaurant owner and staff dashboard
+  business-account/          owner: application status, change password
+  pricing/                   public plans and pricing page
+  admin/                     Super Admin panel
+  api/
+    auth/*                   signup, login, logout, change password
+    setup/                   creates the owner's first restaurant
+    workspace/               dashboard and customer ordering API
+    business-account/        owner applications
+    plans/                   plan list and owner plan requests
+    admin/                   Super Admin API
+    logo/                    serves restaurant logos
+
+components/                  UI, grouped by area
+  account/                   login / signup screen, auth form, password card, owner account screen
+  admin/                     admin screen, plans & pricing editor, plan requests, feature access
+  brand/                     RestroView logo and loader, logo and colour inputs
+  layout/                    marketing header and footer, sign-out button
+  pricing/                   pricing page view
+  setup/                     setup wizard
+  workspace/                 dashboard and customer menu, bill and invoice views
+
+lib/                         Logic shared by pages and APIs (no UI)
+  auth.ts                    sessions, password hashing
+  business-access.ts         restaurant access rules and data loading
+  billing.ts                 taxes, bill totals, invoice numbers, UPI links
+  pricing.ts                 plans, prices and plan features
+  model.ts                   shared types and constants
+  qr.ts                      QR code encoder
+
+styles/                      CSS (globals, landing, account, platform, pricing, setup)
+migrations/                  D1 database schema, applied in order
+public/                      logo, favicons
+scripts/create-admin.mjs     creates the Super Admin account
+worker/index.ts              Worker entry (adds security headers)
 ```
+
+Imports use the `@/` alias for the project root, e.g. `import { getUser } from "@/lib/auth"`.
 
 ## Run locally
 

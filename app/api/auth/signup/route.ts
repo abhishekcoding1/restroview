@@ -1,5 +1,5 @@
-import { clean, createSession, db, hashPassword, json, normalizeEmail, sameOrigin, validEmail, validPassword } from "../../../auth";
-import { uid } from "../../../model";
+import { clean, createSession, db, hashPassword, json, normalizeEmail, sameOrigin, validEmail, validPassword } from "@/lib/auth";
+import { uid } from "@/lib/model";
 
 export const dynamic = "force-dynamic";
 

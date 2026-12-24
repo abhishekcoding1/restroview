@@ -4,10 +4,10 @@ import {
   ArrowRight, BadgeCheck, Check, CheckCircle2, ClipboardList, Clock3, Crown, Gift, Grid2X2, LayoutDashboard, Minus, Palette,
   Receipt, Smartphone, Sparkles, Users, Utensils, Wallet, X,
 } from "lucide-react";
-import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "../model";
-import { inr, priceFor, yearlySaving, type Plan, type PlanRequest, type Pricing } from "../pricing";
-import { upiLink } from "../billing";
-import { qrMatrix } from "../qr";
+import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
+import { inr, priceFor, yearlySaving, type Plan, type PlanRequest, type Pricing } from "@/lib/pricing";
+import { upiLink } from "@/lib/billing";
+import { qrMatrix } from "@/lib/qr";
 
 type Cycle = "monthly" | "yearly";
 type OwnerShop = { id: string; name: string; plan: string; status: string; expiryAt: number };
