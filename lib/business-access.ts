@@ -118,7 +118,7 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
   const isOwner = role === "Owner";
   const recent = now - DAY, week = now - 7 * DAY;
   const [staff, orders, bills, loyalty, today, month] = await db().batch([
-    db().prepare("SELECT m.id, u.name, u.email, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ? ORDER BY u.name").bind(row.id),
+    db().prepare("SELECT m.id, u.name, u.email, m.role, (u.created_by = ?2) AS own FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ?1 ORDER BY u.name").bind(row.id, row.owner_id),
     db().prepare("SELECT * FROM orders WHERE shop = ? AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
     db().prepare("SELECT * FROM bills WHERE shop = ? AND (created_at > ? OR (status <> 'Paid' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
     db().prepare("SELECT customer, stamps FROM loyalty WHERE shop = ? ORDER BY stamps DESC LIMIT 500").bind(row.id),
@@ -135,7 +135,7 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     plan: role === "Owner" && row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
     logo: logoUrl(row),
     payQr: payQrUrl(row),
-    staff: isOwner ? (staff.results as Shop["staff"]) : [],
+    staff: isOwner ? (staff.results as (Omit<Shop["staff"][number], "own"> & { own: number })[]).map((m) => ({ ...m, own: m.own === 1 })) : [],
     orders: (orders.results as OrderRow[]).map(toOrder),
     bills: (bills.results as BillRow[]).map(toBill),
     loyalty: isOwner ? Object.fromEntries((loyalty.results as { customer: string; stamps: number }[]).map((l) => [l.customer, l.stamps])) : {},

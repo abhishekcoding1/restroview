@@ -205,7 +205,7 @@ async function staffAction(p: Record<string, unknown>, user: User) {
 
 /** Restaurant management actions. Staff reach only the ones their role allows. */
 async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string, features: Features) {
-  if (["addStaff", "removeStaff", "resetStaffPassword"].includes(String(p.action))) need(features.staff, "Staff accounts");
+  if (["addStaff", "editStaff", "removeStaff", "resetStaffPassword"].includes(String(p.action))) need(features.staff, "Staff accounts");
   if (p.action === "redeem") need(features.loyalty, "Visit rewards");
   switch (p.action) {
     case "branding":
@@ -314,6 +314,30 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       statements.push(db().prepare("INSERT INTO members (id, shop, user_id, role) VALUES (?, ?, ?, ?) ON CONFLICT (shop, user_id) DO UPDATE SET role = excluded.role").bind(uid(), row.id, userId, role));
       await db().batch(statements);
       return password ? { credentials: { email, password } } : { notice: "Existing account added. They can sign in with their own password." };
+    }
+
+    case "editStaff": {
+      // Role can always change. Name and email only for logins the owner created; people with
+      // their own RestroView account manage those themselves.
+      const role = String(p.role);
+      if (!STAFF_ROLES.includes(role as never)) fail("Choose a role.");
+      const member = await db()
+        .prepare("SELECT u.id AS user_id, u.email, u.created_by, u.is_admin FROM members m JOIN users u ON u.id = m.user_id WHERE m.id = ? AND m.shop = ?")
+        .bind(id, row.id).first<{ user_id: string; email: string; created_by: string; is_admin: number }>();
+      if (!member) fail("Staff member not found.");
+      const statements = [db().prepare("UPDATE members SET role = ? WHERE id = ? AND shop = ?").bind(role, id, row.id)];
+      const own = member!.created_by === owner.id && !member!.is_admin;
+      if (own) {
+        const name = clean(p.name), email = normalizeEmail(p.email);
+        if (!name || !validEmail(email)) fail("Enter the staff member's name and a valid email.");
+        if (email === owner.email) fail("This is your own email. Use a different one for staff.");
+        if (email !== member!.email && (await db().prepare("SELECT id FROM users WHERE email = ? AND id <> ?").bind(email, member!.user_id).first())) {
+          fail("This email is already used by another RestroView account.");
+        }
+        statements.push(db().prepare("UPDATE users SET name = ?, email = ? WHERE id = ?").bind(name, email, member!.user_id));
+      }
+      await db().batch(statements);
+      return { notice: own ? "Staff details saved" : "Role updated. This person manages their own name and email." };
     }
 
     case "removeStaff":

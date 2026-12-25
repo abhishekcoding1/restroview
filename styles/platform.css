@@ -181,3 +181,4 @@
 .paymethod-help code{background:#fff;border:1px solid #e1e8ee;border-radius:6px;padding:1px 6px;font-size:12px;color:#18364a;word-break:break-all}
 .paymethod-title{font-size:15px;color:#142d3e;margin:4px 0 4px}.paymethod-title small{font-weight:500;color:#6b7c89;font-size:12.5px;margin-left:6px}
 .switch:disabled{opacity:.45;cursor:not-allowed}
+.admin-side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}

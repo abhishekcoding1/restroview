@@ -3,7 +3,8 @@ import type { BillBreakdown, TaxConfig } from "./billing";
 
 export type MenuItem = { id: string; name: string; category: string; price: number; description: string; available: boolean; emoji: string };
 export type Table = { id: string; name: string; seats: number; token: string };
-export type Staff = { id: string; name: string; email: string; role: string };
+/** A team member. `own`: the owner created this login, so the owner may edit its name and email. */
+export type Staff = { id: string; name: string; email: string; role: string; own?: boolean };
 export type Line = { id: string; name: string; qty: number; price: number };
 export type Order = { id: string; table: string; session: string; items: Line[]; status: string; created: number; note: string };
 export type Bill = {
