@@ -6,18 +6,22 @@ import {
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { canDo, DEFAULT_ACCENT, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Settings, type Table } from "@/lib/model";
+import { BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
+import { pushGuests, pushStaff } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
 class UserError extends Error {}
 const fail = (message: string): never => { throw new UserError(message); };
-const VISIT_WINDOW = 6 * 60 * 60 * 1000; // diners at the same table within 6h share one bill
+const FRESH_AFTER = 3 * 60 * 60 * 1000; // a phone that paid this long ago starts a new visit when it scans again
 const UNAVAILABLE = "This restaurant is currently unavailable. Please contact RestroView.";
 
 /** Rejects actions for features the Super Admin has turned off for this restaurant. */
 const need = (on: boolean, feature: string) => { if (!on) fail(`${feature} is not enabled for this restaurant.`); };
+const rupees = (n: number) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const guestUrl = (token: string) => "/?t=" + encodeURIComponent(token);
+const short = (id: string) => id.slice(0, 5).toUpperCase(); // same order number the dashboard shows
 
 /* ---------- customer (public, via table QR token) ---------- */
 
@@ -40,20 +44,15 @@ async function lookup(token: string) {
   return { row, settings, table, preview };
 }
 
-/** Joins an open visit at the table if one exists, so the whole table shares one bill. */
+/**
+ * Each phone has its own visit (and bill), so a new guest never lands in someone else's
+ * unpaid order. A phone coming back long after paying starts a fresh visit.
+ */
 async function resolveSession(shop: string, table: Table, session: string) {
-  const own = await db()
-    .prepare("SELECT 1 FROM orders WHERE shop = ?1 AND table_id = ?2 AND session = ?3 UNION SELECT 1 FROM bills WHERE shop = ?1 AND table_id = ?2 AND session = ?3 LIMIT 1")
-    .bind(shop, table.id, session).first();
-  if (own) return session;
-  const open = await db()
-    .prepare(
-      `SELECT o.session FROM orders o WHERE o.shop = ? AND o.table_id = ? AND o.created_at > ?
-       AND NOT EXISTS (SELECT 1 FROM bills b WHERE b.shop = o.shop AND b.table_id = o.table_id AND b.session = o.session AND b.status = 'Paid')
-       ORDER BY o.created_at DESC LIMIT 1`,
-    )
-    .bind(shop, table.id, Date.now() - VISIT_WINDOW).first<{ session: string }>();
-  return open?.session ?? session;
+  const paid = await db()
+    .prepare("SELECT paid_at FROM bills WHERE shop = ? AND table_id = ? AND session = ? AND status = 'Paid'")
+    .bind(shop, table.id, session).first<{ paid_at: number }>();
+  return paid && paid.paid_at < Date.now() - FRESH_AFTER ? uid() + uid().slice(0, 12) : session;
 }
 
 async function visit(shop: string, table: Table, session: string) {
@@ -103,8 +102,10 @@ async function customerAction(p: Record<string, unknown>) {
         if (!m || !Number.isInteger(qty) || qty < 1 || qty > 30) fail("One of the items is no longer available.");
         return { id: m!.id, name: m!.name, qty, price: m!.price };
       });
+      const orderId = uid();
       await db().prepare("INSERT INTO orders (id, shop, table_id, session, items, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(uid(), row.id, table.id, session, JSON.stringify(lines), clean(p.note, 300), now).run();
+        .bind(orderId, row.id, table.id, session, JSON.stringify(lines), clean(p.note, 300), now).run();
+      if (!preview) pushStaff(row.id, ["Owner", ...STAFF_ROLES], { title: "New order · " + table.name, body: lines.map((l) => `${l.qty}× ${l.name}`).join(", "), tag: "order-" + orderId, url: "/dashboard" });
       break;
     }
     case "bill":
@@ -113,19 +114,24 @@ async function customerAction(p: Record<string, unknown>) {
         const taxes = taxConfigOf(settings);
         const breakdown = computeBill(taxes, itemsTotal(orders));
         // Invoice numbers run 1, 2, 3… per restaurant; MAX()+1 in the same statement keeps them unique.
-        await db().prepare(
+        const billId = uid();
+        const made = await db().prepare(
           `INSERT INTO bills (id, shop, table_id, session, amount, breakdown, invoice_no, invoice, created_at)
            SELECT ?1, ?2, ?3, ?4, ?5, ?6, COALESCE(MAX(invoice_no), 0) + 1, ?7 || printf('%04d', COALESCE(MAX(invoice_no), 0) + 1), ?8
            FROM bills WHERE shop = ?2
            ON CONFLICT DO NOTHING`,
-        ).bind(uid(), row.id, table.id, session, breakdown.total, JSON.stringify(breakdown), taxes.invoicePrefix || "INV-", now).run();
+        ).bind(billId, row.id, table.id, session, breakdown.total, JSON.stringify(breakdown), taxes.invoicePrefix || "INV-", now).run();
+        if (made.meta.changes && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill generated · " + table.name, body: rupees(breakdown.total), tag: "bill-" + billId, url: "/dashboard" });
       }
       break;
     case "payment":
       // The guest pays the restaurant's UPI directly and marks the bill paid: no approval step.
       if (!bill || bill.status === "Paid") fail("This bill is not awaiting payment.");
-      await db().prepare("UPDATE bills SET status = 'Paid', method = ?, paid_at = ? WHERE id = ? AND status <> 'Paid'")
-        .bind(clean(p.method, 30) || "UPI", now, bill.id).run();
+      {
+        const method = clean(p.method, 30) || "UPI";
+        const paid = await db().prepare("UPDATE bills SET status = 'Paid', method = ?, paid_at = ? WHERE id = ? AND status <> 'Paid'").bind(method, now, bill!.id).run();
+        if (paid.meta.changes && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + table.name, body: `${rupees(bill!.amount)} via ${method}.`, tag: "bill-" + bill!.id, url: "/dashboard" });
+      }
       break;
     case "rate": {
       // Every paid bill gets one rating; the guest must give it before collecting a stamp.
@@ -201,12 +207,24 @@ async function staffAction(p: Record<string, unknown>, user: User) {
   if (p.action === "status") {
     need(features.ordering, "Ordering");
     if (!ORDER_STATUSES.includes(p.status as never)) fail("Invalid order status.");
-    await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ?").bind(p.status, id, row.id).run();
+    const changed = await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ? AND status <> ? RETURNING table_id, session")
+      .bind(p.status, id, row.id, p.status).first<{ table_id: string; session: string }>();
+    if (changed) {
+      const s = parseSettings(row.settings), t = s.tables.find((x) => x.id === changed.table_id), msg = GUEST_ALERTS[String(p.status)];
+      if (msg && t) pushGuests(row.id, changed.session, { title: msg[0] + " · " + s.name, body: msg[1].replace("#", "#" + short(id)), tag: "order-" + id, url: guestUrl(t.token) });
+      if (p.status === "Ready") pushStaff(row.id, READY_ALERT_ROLES, { title: "Ready to serve · " + (t?.name ?? "Table"), body: `Order #${short(id)} is ready.`, tag: "order-" + id, url: "/dashboard" }, user.id);
+    }
   } else if (p.action === "confirm") {
     need(features.billing, "Billing");
     // Guests mark their own bill paid. This is the fallback for cash paid at the counter.
     if (!canDo(role, "confirm")) fail("Only the owner or a manager can mark a bill paid.");
-    await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
+    const paid = await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid' RETURNING table_id, session, amount, method")
+      .bind(Date.now(), id, row.id).first<{ table_id: string; session: string; amount: number; method: string }>();
+    if (paid) {
+      const s = parseSettings(row.settings), t = s.tables.find((x) => x.id === paid.table_id);
+      if (t) pushGuests(row.id, paid.session, { title: "Payment confirmed · " + s.name, body: "Thank you for dining with us.", tag: "bill-" + id, url: guestUrl(t.token) });
+      pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + (t?.name ?? "Table"), body: `${rupees(paid.amount)} via ${paid.method || "Cash"}.`, tag: "bill-" + id, url: "/dashboard" }, user.id);
+    }
   } else {
     // Owners can do everything; staff only what their role allows (see ROLE_ACTIONS).
     if (!canDo(role, String(p.action))) fail("Only the restaurant owner can change this.");
@@ -403,9 +421,17 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         .bind(id, row.id, owner.id).first<{ id: string; email: string }>();
       if (!member) fail("This staff member manages their own account and must change the password themselves.");
       const password = temporaryPassword();
-      await db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), member!.id).run();
+      await db().batch([
+        db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), member!.id),
+        db().prepare("DELETE FROM reset_requests WHERE user_id = ?").bind(member!.id),
+      ]);
       await destroyAllSessions(member!.id);
       return { credentials: { email: member!.email, password } };
+    }
+
+    case "dismissReset": {
+      await db().prepare("DELETE FROM reset_requests WHERE user_id IN (SELECT user_id FROM members WHERE id = ? AND shop = ?)").bind(id, row.id).run();
+      return { notice: "Request dismissed" };
     }
 
     case "redeem": {

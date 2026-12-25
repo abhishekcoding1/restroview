@@ -72,9 +72,11 @@ async function sha256(value: string) {
 
 const cookieFlags = (req: Request) => `Path=/; HttpOnly; SameSite=Lax${new URL(req.url).protocol === "https:" ? "; Secure" : ""}`;
 
+const randomToken = () => b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
 /** Creates a session and returns the Set-Cookie header value. */
 export async function createSession(req: Request, userId: string) {
-  const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const token = randomToken();
   const now = Date.now();
   await db().batch([
     db().prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at < ?").bind(userId, now),
@@ -95,6 +97,12 @@ export const destroyAllSessions = (userId: string) => db().prepare("DELETE FROM 
 
 type UserRow = { id: string; email: string; name: string; phone: string; is_admin: number };
 const toUser = (r: UserRow): User => ({ id: r.id, email: r.email, name: r.name, phone: r.phone, isAdmin: r.is_admin === 1 });
+
+/** The signed-in browser's session id (a hash), used to tie its push alerts to this login. */
+export async function currentSessionId() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return token && token.length <= 100 ? sha256(token) : "";
+}
 
 export async function getUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
@@ -135,6 +143,30 @@ export async function attemptLogin(email: string, password: string): Promise<Use
   }
   await db().prepare("DELETE FROM login_attempts WHERE email = ?").bind(email).run();
   return toUser(row);
+}
+
+/* ---------- password reset links ---------- */
+
+const RESET_HOURS = 24;
+
+/** A one-time link that lets the account holder choose a new password. Replaces older links. */
+export async function issueResetLink(req: Request, userId: string, createdBy: string) {
+  const token = randomToken(), now = Date.now();
+  await db().batch([
+    db().prepare("DELETE FROM reset_tokens WHERE user_id = ? OR expires_at < ?").bind(userId, now),
+    db().prepare("INSERT INTO reset_tokens (id, user_id, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(await sha256(token), userId, now + RESET_HOURS * 3600000, createdBy, now),
+    db().prepare("DELETE FROM reset_requests WHERE user_id = ?").bind(userId),
+  ]);
+  return { url: `${new URL(req.url).origin}/reset?token=${token}`, hours: RESET_HOURS };
+}
+
+/** The account a reset link belongs to, while the link is still valid. */
+export async function resetLinkUser(token: string) {
+  if (!token || token.length > 100) return null;
+  return db()
+    .prepare("SELECT u.id, u.email, u.name FROM reset_tokens t JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.expires_at > ? AND u.is_admin = 0")
+    .bind(await sha256(token), Date.now()).first<{ id: string; email: string; name: string }>();
 }
 
 /** Generates a readable temporary password, e.g. for resets and new staff. */

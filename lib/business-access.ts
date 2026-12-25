@@ -129,7 +129,7 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
   const recent = now - DAY, week = now - 7 * DAY;
   const canReview = isOwner || role === "Manager";
   const [staff, orders, bills, loyalty, today, month, ratingAvg, ratingRecent] = await db().batch([
-    db().prepare("SELECT m.id, u.name, u.email, m.role, (u.created_by = ?2) AS own FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ?1 ORDER BY u.name").bind(row.id, row.owner_id),
+    db().prepare("SELECT m.id, u.name, u.email, m.role, (u.created_by = ?2) AS own, COALESCE(r.requested_at, 0) AS resetAsked FROM members m JOIN users u ON u.id = m.user_id LEFT JOIN reset_requests r ON r.user_id = u.id WHERE m.shop = ?1 ORDER BY u.name").bind(row.id, row.owner_id),
     db().prepare("SELECT * FROM orders WHERE shop = ? AND cleared = 0 AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
     db().prepare("SELECT b.*, r.stars AS rating FROM bills b LEFT JOIN ratings r ON r.bill = b.id WHERE b.shop = ? AND (b.created_at > ? OR (b.status <> 'Paid' AND b.created_at > ?) OR b.session IN (SELECT session FROM orders WHERE shop = b.shop AND cleared = 0 AND status <> 'Served' AND created_at > ?)) ORDER BY b.created_at").bind(row.id, recent, week, week),
     db().prepare("SELECT customer, stamps FROM loyalty WHERE shop = ? ORDER BY stamps DESC LIMIT 500").bind(row.id),

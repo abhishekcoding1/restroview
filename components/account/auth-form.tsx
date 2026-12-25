@@ -57,7 +57,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         </label>
       )}
       <label className="field">
-        <span>Password</span>
+        {signup ? <span>Password</span> : <span className="auth-label-row">Password <a href="/forgot" className="auth-forgot">Forgot password?</a></span>}
         <div className="auth-input">
           <Lock size={18} />
           <input required type={show ? "text" : "password"} minLength={signup ? 8 : undefined} maxLength={128} autoComplete={signup ? "new-password" : "current-password"} placeholder={signup ? "At least 8 characters" : "Your password"} value={form.password} onChange={set("password")} />

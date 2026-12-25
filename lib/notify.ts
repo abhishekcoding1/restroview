@@ -64,11 +64,52 @@ export function prepareAlerts() {
   if (alertState() === "on") void worker();
 }
 
+/* ---------- Web Push: alerts while the page is closed or the phone is locked ---------- */
+
+let pushOn = false;
+let pushKey: Promise<string> | undefined;
+const keyBytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+/**
+ * Subscribes this device to push alerts and tells the server who it belongs to: the signed-in
+ * team member, or, with a table token and visit session, a guest. Safe to call on every load.
+ * Returns true when push alerts are on.
+ */
+export async function syncPush(guest?: { token: string; session: string }) {
+  if (alertState() !== "on" || !("PushManager" in window)) return (pushOn = false);
+  try {
+    pushKey ??= fetch("/api/push").then((r) => r.json() as Promise<{ key?: string }>).then((d) => d.key || "").catch(() => "");
+    const key = await pushKey;
+    const reg = await worker();
+    if (!key || !reg) return (pushOn = false);
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    const res = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", subscription: sub.toJSON(), ...guest }) });
+    pushOn = res.ok;
+  } catch {
+    pushOn = false;
+  }
+  return pushOn;
+}
+
+/** Stops push alerts on this device. */
+export async function stopPush() {
+  pushOn = false;
+  try {
+    const sub = await (await worker())?.pushManager.getSubscription();
+    if (!sub) return;
+    await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "unsubscribe", endpoint: sub.endpoint }) });
+    await sub.unsubscribe();
+  } catch { /* nothing to stop */ }
+}
+
 /** Chimes and vibrates, and shows a phone notification when the page is not in front of the user. */
 export async function alertUser(title: string, body: string, tag: string, url?: string) {
   chime();
   try { navigator.vibrate?.([220, 120, 220]); } catch { /* not allowed */ }
   if (alertState() !== "on") return;
+  // In the background the push message already shows this alert (same tag); don't show it twice.
+  if (pushOn && document.visibilityState === "hidden") return;
   const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
     body, tag, renotify: true, icon: "/logo-icon.png", badge: "/favicon-64.png", vibrate: [220, 120, 220],
     data: { url: url ?? window.location.pathname + window.location.search },

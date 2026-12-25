@@ -92,3 +92,19 @@
 @media(max-width:860px){.account-grid{grid-template-columns:1fr;max-width:600px}.account-illustration{border-radius:22px 22px 0 0;min-height:0;padding:30px 26px}.account-panel{border:1px solid #e0e8ee;border-top:0;border-radius:0 0 22px 22px}.account-stage{display:none}.account-journey{gap:8px}.account-lead{margin-bottom:20px}}
 @media(max-width:600px){.account-page .account-main{padding:18px 0 32px;min-height:auto}.account-grid{padding:0 14px}.account-illustration{padding:24px 20px}.account-illustration h2{font-size:27px}.account-logo-img{width:50px;height:auto;margin-bottom:14px}.account-lead{font-size:14.5px}.account-journey small{display:none}.account-journey li{padding:10px 12px}.account-panel{padding:24px 20px}.account-card h1{font-size:27px}}
 @media(max-width:860px){.account-illustration.is-login{display:none}.account-illustration.is-login+.account-panel{border:1px solid #e0e8ee;border-radius:22px}}
+/* Password recovery */
+.auth-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.auth-forgot{font-size:13px;font-weight:650;color:#9c6008;text-decoration:none}
+.auth-forgot:hover{text-decoration:underline;text-underline-offset:3px}
+.recovery-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:#fff3dc;color:#c98209;margin-bottom:16px}
+.recovery-icon.warn{background:#ffe8e4;color:#a9473c}
+.recovery-done .account-continue{text-decoration:none}
+.recovery-sent{margin-top:22px;border:1px solid #e6eef3;border-radius:16px;padding:18px;background:#f8fbfd}
+.recovery-sent-head{display:flex;align-items:center;gap:9px;font-size:14.5px;color:#1f6b45;margin:0 0 14px;flex-wrap:wrap}
+.recovery-sent-head b{color:#0b2a43;word-break:break-all}
+.recovery-sent ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:10px}
+.recovery-sent li{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e6eef3;border-radius:12px;padding:12px}
+.recovery-sent li svg{flex-shrink:0;color:#c98209;margin-top:2px}
+.recovery-sent li b{display:block;font-size:14px;color:#0b2a43}
+.recovery-sent li span{display:block;font-size:13px;color:#5d7182;line-height:1.5;margin-top:2px}
+.recovery-sent small{display:block;font-size:12.5px;color:#7a8c9b}

@@ -10,6 +10,8 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
+  // Web Push public key (safe to share). The private half is the secret VAPID_PRIVATE_KEY.
+  "vars": { "VAPID_PUBLIC_KEY": "BAHLHI8ZQTlObrGZ0RxwJUr5-l_RO4bRxbwA5fC-XIEyzgw29EdOXNPB9V3SCA4V-pC-YI-6cUnoWT8tOqPAQ64" },
   "d1_databases": [
     {
       "binding": "DB",

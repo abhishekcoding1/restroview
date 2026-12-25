@@ -5,7 +5,7 @@ import type { BillBreakdown, TaxConfig } from "./billing";
 export type MenuItem = { id: string; name: string; category: string; price: number; description: string; available: boolean; photo?: string; emoji?: string };
 export type Table = { id: string; name: string; seats: number; token: string };
 /** A team member. `own`: the owner created this login, so the owner may edit its name and email. */
-export type Staff = { id: string; name: string; email: string; role: string; own?: boolean };
+export type Staff = { id: string; name: string; email: string; role: string; own?: boolean; /** when they asked for a password reset; 0 if not */ resetAsked?: number };
 export type Line = { id: string; name: string; qty: number; price: number };
 export type Order = { id: string; table: string; session: string; items: Line[]; status: string; created: number; note: string };
 export type Bill = {
@@ -132,7 +132,15 @@ export type SalesReport = {
 };
 export const ORDER_STATUSES = ["New", "Preparing", "Ready", "Served"] as const;
 
-export const uid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+/** A random 20-character id. Works in older phone browsers too, where crypto.randomUUID is missing. */
+export const uid = () => {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID().replace(/-/g, "").slice(0, 20);
+  const bytes = new Uint8Array(10);
+  if (typeof c?.getRandomValues === "function") c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+};
 export const subtotal = (o: Order) => o.items.reduce((s, i) => s + i.qty * i.price, 0);
 export const itemsTotal = (orders: Order[]) => orders.reduce((s, o) => s + subtotal(o), 0);
 
@@ -148,3 +156,13 @@ export const startOfMonthIST = (now = Date.now()) => {
   const d = new Date(now + IST);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - IST;
 };
+
+/** What a guest's phone says when their order moves on. "#" becomes the order number. */
+export const GUEST_ALERTS: Record<string, [string, string]> = {
+  Preparing: ["Order accepted", "The kitchen is preparing order #."],
+  Ready: ["Your order is ready", "Order # is ready and on its way to your table."],
+  Served: ["Order served", "Enjoy your meal!"],
+};
+/** Who is alerted about bills, and about food ready to take to the table. */
+export const BILL_ALERT_ROLES = ["Owner", "Manager", "Cashier"] as const;
+export const READY_ALERT_ROLES = ["Owner", "Manager", "Waiter"] as const;

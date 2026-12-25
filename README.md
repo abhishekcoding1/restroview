@@ -139,6 +139,17 @@ Owners can pay for a plan by manual UPI (you verify and activate it in **Plan re
 
 For local testing, put the same three values in a `.dev.vars` file (it is git-ignored).
 
+### Phone alerts with Web Push
+
+Staff and guests who turn on alerts get them even when RestroView is closed or the phone is locked (new orders, food ready, bills and payments). The public key is in `wrangler.jsonc` (`vars.VAPID_PUBLIC_KEY`); the private key is a Worker secret. To make a new pair:
+
+```bash
+npm run push:keys                          # prints VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY  # paste the private key
+```
+
+Put the new public key in `wrangler.jsonc` and deploy. For local testing, put both keys in `.dev.vars`. Without keys, alerts still work while the page is open. iPhones get push alerts only after the site is added to the Home Screen (iOS 16.4+).
+
 ## Scripts
 
 | Command | Purpose |
@@ -147,11 +158,13 @@ For local testing, put the same three values in a `.dev.vars` file (it is git-ig
 | `npm run build` | Production build |
 | `npm run deploy` | Build, migrate the live database and deploy |
 | `npm run admin:create` | Create or reset the Super Admin (`-- --remote` for live) |
+| `npm run push:keys` | Generate Web Push (VAPID) keys |
 | `npm run db:migrate:local` / `db:migrate:remote` | Apply database migrations |
 | `npm run typecheck` / `npm run lint` | Code checks |
 
 ## Notes
 
-- Customer payments go directly to the restaurant's UPI ID or uploaded UPI scanner and are confirmed by staff; there is no payment gateway, so no transaction fees.
+- Customer payments go directly to the restaurant's UPI ID or uploaded UPI scanner; guests mark the bill paid themselves. There is no payment gateway, so no transaction fees.
+- Every phone that scans a table QR has its own visit and bill, so a new guest never lands in someone else's unpaid order. After paying, a new order on the same phone starts a new visit.
 - Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
-- Forgotten passwords: the Super Admin can reset an owner's password, and owners can reset passwords of staff accounts they created.
+- Forgotten passwords: **Forgot password?** on the login page sends a request to whoever manages the account. Staff requests appear on the owner's **Staff** page (the owner gives a new temporary password). Owner requests appear in **Super Admin → Password resets**, where the admin creates a one-time reset link (valid 24 hours) and sends it by WhatsApp. Anyone can change their own password from the key icon next to their name in the dashboard.

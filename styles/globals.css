@@ -317,3 +317,15 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 .tablefilter button.on b{background:#f4ae1f;color:#0b2a43}
 .tabledot{width:7px;height:7px;border-radius:50%}
 .tabledot.busy{background:#e69910}.tabledot.free{background:#44875e}
+/* Guest: unpaid bill blocks new orders */
+.notice.guestbillnote{width:100%;text-align:left;border:1px solid #f1e2c3;background:#fffaf0;color:#9c6008;font-weight:600;margin-top:0;cursor:pointer}
+.notice.guestbillnote svg:last-child{margin-left:auto}
+/* Owner: staff password reset requests */
+.resetasks{margin-bottom:16px;border-color:#f1e2c3;background:#fffcf6}
+.resetasks h2{display:flex;align-items:center;gap:8px}
+.resetasks h2 svg{color:#c98209}
+.resetasks ul{list-style:none;margin:0;padding:0 19px 17px;display:flex;flex-direction:column;gap:9px}
+.resetasks li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+.resetasks li b{display:block;font-size:14px;color:#18364a}
+.resetasks li small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.resetasks-actions{display:flex;gap:6px}

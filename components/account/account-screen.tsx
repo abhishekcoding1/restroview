@@ -70,7 +70,7 @@ export default async function AccountScreen({ mode }: { mode: "login" | "signup"
               <p className="account-subtitle">{signup ? "It takes less than a minute. You'll add your restaurant's details on the next screen." : "For restaurant owners, staff members and administrators."}</p>
               <AuthForm mode={mode} />
               <ul className="account-perks">{perks.map(([Icon, label]) => <li key={label}><Icon size={15} />{label}</li>)}</ul>
-              <p className="account-note">{signup ? "Staff members don't need to sign up — the restaurant owner creates their login." : "Forgot your password? Staff can ask their restaurant owner; owners can contact RestroView support."}</p>
+              <p className="account-note">{signup ? "Staff members don't need to sign up — the restaurant owner creates their login." : "Staff log in with the email and password their restaurant owner created for them."}</p>
               <p className="account-switch">{signup ? "Already have an account?" : "New to RestroView?"} <a href={signup ? "/login" : "/signup"}>{signup ? "Log in" : "Create an account"}</a></p>
             </div>
           </section>

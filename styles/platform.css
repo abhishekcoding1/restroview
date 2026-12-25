@@ -185,3 +185,9 @@
 .feature-addon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .feature-addon.on .feature-included{background:#fff3dc;color:#9c6008}
 .feature-addon.on .feature-included{padding:4px 8px;border-radius:7px}
+/* Super Admin: password resets */
+.reset-actions{display:flex;gap:6px;flex-wrap:wrap}
+.plat-link{color:#18364a;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.reset-url{word-break:break-all;font-size:12.5px}
+.reset-send{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.reset-send>*{flex:1;justify-content:center;text-decoration:none}
