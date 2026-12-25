@@ -182,3 +182,6 @@
 .paymethod-title{font-size:15px;color:#142d3e;margin:4px 0 4px}.paymethod-title small{font-weight:500;color:#6b7c89;font-size:12.5px;margin-left:6px}
 .switch:disabled{opacity:.45;cursor:not-allowed}
 .admin-side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.feature-addon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.feature-addon.on .feature-included{background:#fff3dc;color:#9c6008}
+.feature-addon.on .feature-included{padding:4px 8px;border-radius:7px}

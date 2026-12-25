@@ -1,8 +1,8 @@
 import { clean, db, destroyAllSessions, getUser, hashPassword, json, sameOrigin, temporaryPassword } from "@/lib/auth";
-import { dayEndIndia, defaultFeatures, loadPricing, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
+import { dayEndIndia, defaultFeatures, loadPricing, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
 import { activateRequest, describeChange } from "@/lib/plans";
 import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "@/lib/pricing";
-import { parseFeatures, uid } from "@/lib/model";
+import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
 import { isValidImage } from "@/lib/images";
 import { razorpayKeys } from "@/lib/razorpay";
 
@@ -112,6 +112,22 @@ export async function POST(req: Request) {
     }
 
     if (action === "activatePlan") return activatePlan(p, admin.id, now, note);
+
+    if (action === "addon") {
+      // Give one restaurant a module outside its plan, or take that add-on back.
+      const feature = String(p.feature);
+      if (!FEATURE_KEYS.includes(feature as FeatureKey)) return json({ error: "Choose a module." }, 400);
+      const shop = await db().prepare("SELECT addons FROM shops WHERE id = ?").bind(id).first<{ addons: string }>();
+      if (!shop) return json({ error: "Business not found." }, 404);
+      const current = parseAddons(shop.addons), on = p.on === true;
+      const next = on ? [...new Set([...current, feature as FeatureKey])] : current.filter((k) => k !== feature);
+      await db().batch([
+        db().prepare("UPDATE shops SET addons = ?, version = version + 1 WHERE id = ?").bind(JSON.stringify(next), id),
+        db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) VALUES (?, ?, 'add-on', ?, ?, ?)")
+          .bind(uid(), id, now, `${FEATURE_INFO[feature as FeatureKey].name} add-on ${on ? "given" : "removed"}`, admin.id),
+      ]);
+      return json(await snapshot());
+    }
 
     if (action === "setPlan") {
       const shop = await db().prepare("SELECT * FROM shops WHERE id = ?").bind(id).first<ShopRow>();

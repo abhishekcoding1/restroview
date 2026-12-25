@@ -1,7 +1,8 @@
 // Shared types and pure helpers, safe to import on both server and client.
 import type { BillBreakdown, TaxConfig } from "./billing";
 
-export type MenuItem = { id: string; name: string; category: string; price: number; description: string; available: boolean; emoji: string };
+/** `photo`: version of the uploaded food photo (served by /api/menu-image), empty when there is none. `emoji` is legacy. */
+export type MenuItem = { id: string; name: string; category: string; price: number; description: string; available: boolean; photo?: string; emoji?: string };
 export type Table = { id: string; name: string; seats: number; token: string };
 /** A team member. `own`: the owner created this login, so the owner may edit its name and email. */
 export type Staff = { id: string; name: string; email: string; role: string; own?: boolean };
@@ -11,7 +12,11 @@ export type Bill = {
   id: string; table: string; session: string; amount: number; status: string; created: number; claimed?: boolean; method?: string;
   /** Invoice number, e.g. INV-0012, and the frozen tax breakdown. Empty for bills issued before taxes existed. */
   invoice?: string; breakdown?: BillBreakdown;
+  /** The guest's rating, 1–5, once given; 0 before. */
+  rating?: number;
 };
+export type Rating = { stars: number; comment: string; table: string; created: number };
+export type RatingSummary = { average: number; count: number; recent: Rating[] };
 
 /** Stored in `shops.settings` as JSON. */
 export type Settings = {
@@ -80,6 +85,10 @@ export type Shop = Settings & {
   /** URL of the restaurant's uploaded UPI scanner, or "". */
   payQr?: string;
   staff: Staff[]; orders: Order[]; bills: Bill[]; loyalty: Record<string, number>; stats: Stats;
+  /** Guest ratings of the last 30 days (owner and managers only). */
+  ratings?: RatingSummary;
+  /** Modules given on top of the plan by the Super Admin (owner only). */
+  addons?: FeatureKey[];
   /** Access state, e.g. "Active" or "Pending". */
   status: string;
   /** Effective features (dependencies applied). */
@@ -97,20 +106,30 @@ export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
  */
 export const ROLE_ACTIONS: Record<string, readonly string[]> = {
   // "confirm" = verifying a guest's payment. Only the owner and managers may do it.
-  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable", "confirm"],
+  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable", "confirm", "clearOrder", "clearServed", "sales"],
   Kitchen: ["toggleMenu"],
   Waiter: [],
   Cashier: [],
 };
 export const ROLE_INFO: Record<string, string> = {
-  Manager: "Runs the restaurant: menu, tables & QR codes, live orders and verifying bills.",
+  Manager: "Runs the restaurant: menu, tables & QR codes, live orders, bills and sales.",
   Kitchen: "Live orders, and marks dishes available or sold out.",
   Waiter: "Live orders and tables.",
-  Cashier: "Live orders and bills. The owner or a manager verifies each payment.",
+  Cashier: "Live orders and bills.",
 };
 export const canDo = (role: string, action: string) => role === "Owner" || !!ROLE_ACTIONS[role]?.includes(action);
 /** Tables a restaurant can have in total; any number up to the room left can be added in one go. */
 export const MAX_TABLES = 500;
+/** Periods of the sales report. */
+export const SALES_RANGES = { today: "Today", week: "Last 7 days", month: "This month", all: "All time" } as const;
+export type SalesRange = keyof typeof SALES_RANGES;
+export type SalesReport = {
+  range: SalesRange; from: number;
+  summary: { revenue: number; bills: number; average: number; orders: number; items: number; rating: number; ratings: number };
+  methods: { method: string; amount: number; bills: number }[];
+  top: { name: string; qty: number; amount: number }[];
+  bills: { id: string; invoice: string; table: string; amount: number; method: string; paid: number; rating: number; items: string }[];
+};
 export const ORDER_STATUSES = ["New", "Preparing", "Ready", "Served"] as const;
 
 export const uid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);

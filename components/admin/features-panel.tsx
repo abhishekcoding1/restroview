@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Receipt, Search, Sparkles, Users, Utensils } from "lucide-react";
+import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Plus, Receipt, Search, Sparkles, Users, Utensils, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
 import { CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/model";
 import { inr, planFeatures, type Pricing } from "@/lib/pricing";
@@ -16,7 +16,7 @@ const initials = (name: string) => name.split(" ").filter(Boolean).map((s) => s[
  * Feature access follows plans: pick a restaurant's plan and its modules switch on or off
  * automatically. "New restaurants" sets the plan every new sign-up starts on.
  */
-export default function FeaturesPanel({ businesses, pricing, defaults, selected, onSelect, onSetPlan, onDefaultPlan, onEditPlans }: {
+export default function FeaturesPanel({ businesses, pricing, defaults, selected, onSelect, onSetPlan, onDefaultPlan, onEditPlans, onAddon }: {
   businesses: BusinessSummary[];
   pricing: Pricing;
   defaults: Features;
@@ -25,6 +25,8 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
   onSetPlan: (id: string, plan: string) => Promise<boolean>;
   onDefaultPlan: (plan: string) => Promise<boolean>;
   onEditPlans: () => void;
+  /** Give a restaurant one module outside its plan, or take it back. */
+  onAddon: (id: string, feature: FeatureKey, on: boolean) => Promise<boolean>;
 }) {
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState("");
@@ -46,6 +48,13 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
     setSaving(id || "none");
     if (business) await onSetPlan(business.id, id);
     else await onDefaultPlan(id);
+    setSaving("");
+  };
+
+  const addon = async (k: FeatureKey, on: boolean) => {
+    if (!business) return;
+    setSaving("addon-" + k);
+    await onAddon(business.id, k, on);
     setSaving("");
   };
 
@@ -122,7 +131,11 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
                   <p>{info.description}</p>
                   {info.requires && <small className={"feature-dep" + (blocked ? " blocked" : "")}><Link2 size={13} /> {blocked ? `Inactive until ${FEATURE_INFO[info.requires].name} is in the plan` : `Requires ${FEATURE_INFO[info.requires].name}`}</small>}
                 </div>
-                <span className={"feature-included" + (effective[k] ? " on" : "")}>{effective[k] ? <><Check size={15} strokeWidth={3} /> Included</> : <><Minus size={15} /> Not in plan</>}</span>
+                {business && !business.planFeatures[k]
+                  ? business.addons.includes(k)
+                    ? <span className="feature-addon on"><span className="feature-included on"><Check size={15} strokeWidth={3} /> Add-on</span><button className="ghost smallbtn" disabled={!!saving} onClick={() => addon(k, false)}><X size={14} /> Remove</button></span>
+                    : <span className="feature-addon"><span className="feature-included"><Minus size={15} /> Not in plan</span><button className="secondary smallbtn" disabled={!!saving} onClick={() => addon(k, true)}><Plus size={14} /> {saving === "addon-" + k ? "Adding…" : "Give as add-on"}</button></span>
+                  : <span className={"feature-included" + (effective[k] ? " on" : "")}>{effective[k] ? <><Check size={15} strokeWidth={3} /> {business ? "In plan" : "Included"}</> : <><Minus size={15} /> Not in plan</>}</span>}
               </div>
             );
           })}
@@ -135,7 +148,7 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
             return <div key={c.name}><span className="feature-icon small"><Icon size={17} /></span><div><b>{c.name}</b><small>{c.description}</small></div></div>;
           })}
         </div>
-        <p className="plat-footnote"><Lock size={15} /> Modules follow the plan automatically. Change what a plan includes in Plans &amp; pricing and every restaurant on it updates. No restaurant data is deleted when a module turns off.</p>
+        <p className="plat-footnote"><Lock size={15} /> Modules follow the plan automatically. To give one restaurant something extra, use “Give as add-on”: it stays on even when their plan changes, until you remove it. No restaurant data is deleted when a module turns off.</p>
       </section>
     </div>
   );

@@ -2,26 +2,29 @@ import { db, type User } from "./auth";
 import { parsePricing, planFeatures } from "./pricing";
 import {
   ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
-  type Bill, type Features, type Order, type Settings, type Shop,
+  type Bill, type FeatureKey, type Features, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop,
 } from "./model";
 
 export type ShopRow = {
   id: string; owner_id: string; settings: string; version: number; access_status: string;
-  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number; features: string; plan: string; has_pay_qr: number;
+  expiry_at: number; monthly_fee: number; review_note: string; created_at: number; has_logo: number; features: string; addons?: string; plan: string; has_pay_qr: number;
 };
 export type AccessState = "Pending" | "Active" | "Expired" | "Suspended" | "Rejected" | "Removed";
 export type BusinessSummary = {
   id: string; name: string; ownerName: string; address: string; phone: string; email: string; status: AccessState;
   expiryAt: number; monthlyFee: number; createdAt: number; note: string; role: string;
-  /** Stored feature choices (before dependencies are applied). */
-  features: Features; logo: string; accent: string;
+  /** Plan features plus add-ons (before dependencies are applied). */
+  features: Features;
+  /** What the plan alone includes, and what the Super Admin added on top. */
+  planFeatures: Features; addons: FeatureKey[];
+  logo: string; accent: string;
   /** Name of the plan the Super Admin activated, if any. */
   plan: string;
 };
 
 /** Every column except the (potentially large) logo and UPI scanner images. */
 export const SHOP_COLUMNS =
-  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, s.features, s.plan, (s.logo <> '') AS has_logo, (s.pay_qr <> '') AS has_pay_qr";
+  "s.id, s.owner_id, s.settings, s.version, s.access_status, s.expiry_at, s.monthly_fee, s.review_note, s.created_at, s.features, s.addons, s.plan, (s.logo <> '') AS has_logo, (s.pay_qr <> '') AS has_pay_qr";
 
 export const stateOf = (r: Pick<ShopRow, "access_status" | "expiry_at">, now = Date.now()): AccessState => {
   switch (r.access_status) {
@@ -44,7 +47,13 @@ export const canSetUp = (r: Pick<ShopRow, "access_status" | "expiry_at">) => {
 };
 
 /** Effective features of a restaurant, with dependencies applied. */
-export const featuresOf = (r: Pick<ShopRow, "features">) => effectiveFeatures(parseFeatures(r.features));
+export const featuresOf = (r: Pick<ShopRow, "features" | "addons">) => effectiveFeatures(withAddons(parseFeatures(r.features), parseAddons(r.addons)));
+
+/** Modules the Super Admin added on top of the plan. */
+export const parseAddons = (v: string | undefined | null): FeatureKey[] => {
+  try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? FEATURE_KEYS.filter((k) => a.includes(k)) : []; } catch { return []; }
+};
+export const withAddons = (f: Features, addons: FeatureKey[]): Features => ({ ...f, ...Object.fromEntries(addons.map((k) => [k, true])) });
 
 /** Whether this person can open the restaurant's dashboard. */
 export const canOpen = (r: ShopRow, role: string) =>
@@ -93,18 +102,19 @@ export function summarize(r: ShopRow, role: string, owner?: { email: string; pho
     id: r.id, name: s.name, ownerName: s.ownerName, address: s.address, phone: owner?.phone || s.phone || "",
     email: owner?.email ?? "", status: stateOf(r), expiryAt: r.expiry_at, monthlyFee: isOwner ? r.monthly_fee / 100 : 0,
     createdAt: r.created_at, note: isOwner ? r.review_note : "", role,
-    features: parseFeatures(r.features), logo: logoUrl(r), accent: s.accent, plan: r.plan ?? "",
+    features: withAddons(parseFeatures(r.features), parseAddons(r.addons)), planFeatures: parseFeatures(r.features), addons: parseAddons(r.addons),
+    logo: logoUrl(r), accent: s.accent, plan: r.plan ?? "",
   };
 }
 
 type OrderRow = { id: string; table_id: string; session: string; items: string; status: string; note: string; created_at: number };
-type BillRow = { id: string; table_id: string; session: string; amount: number; status: string; method: string; claimed: number; created_at: number; breakdown?: string; invoice?: string };
+type BillRow = { id: string; table_id: string; session: string; amount: number; status: string; method: string; claimed: number; created_at: number; breakdown?: string; invoice?: string; rating?: number | null };
 const parseBreakdown = (raw?: string) => { try { return raw ? (JSON.parse(raw) as Bill["breakdown"]) : undefined; } catch { return undefined; } };
 
 export const toOrder = (r: OrderRow): Order => ({ id: r.id, table: r.table_id, session: r.session, items: JSON.parse(r.items), status: r.status, note: r.note, created: r.created_at });
 export const toBill = (r: BillRow): Bill => ({
   id: r.id, table: r.table_id, session: r.session, amount: r.amount, status: r.status, method: r.method, claimed: r.claimed === 1, created: r.created_at,
-  invoice: r.invoice || undefined, breakdown: parseBreakdown(r.breakdown),
+  invoice: r.invoice || undefined, breakdown: parseBreakdown(r.breakdown), rating: r.rating ?? 0,
 });
 
 const DAY = 86400000;
@@ -117,14 +127,18 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
   const now = Date.now();
   const isOwner = role === "Owner";
   const recent = now - DAY, week = now - 7 * DAY;
-  const [staff, orders, bills, loyalty, today, month] = await db().batch([
+  const canReview = isOwner || role === "Manager";
+  const [staff, orders, bills, loyalty, today, month, ratingAvg, ratingRecent] = await db().batch([
     db().prepare("SELECT m.id, u.name, u.email, m.role, (u.created_by = ?2) AS own FROM members m JOIN users u ON u.id = m.user_id WHERE m.shop = ?1 ORDER BY u.name").bind(row.id, row.owner_id),
-    db().prepare("SELECT * FROM orders WHERE shop = ? AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
-    db().prepare("SELECT * FROM bills WHERE shop = ? AND (created_at > ? OR (status <> 'Paid' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
+    db().prepare("SELECT * FROM orders WHERE shop = ? AND cleared = 0 AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
+    db().prepare("SELECT b.*, r.stars AS rating FROM bills b LEFT JOIN ratings r ON r.bill = b.id WHERE b.shop = ? AND (b.created_at > ? OR (b.status <> 'Paid' AND b.created_at > ?) OR b.session IN (SELECT session FROM orders WHERE shop = b.shop AND cleared = 0 AND status <> 'Served' AND created_at > ?)) ORDER BY b.created_at").bind(row.id, recent, week, week),
     db().prepare("SELECT customer, stamps FROM loyalty WHERE shop = ? ORDER BY stamps DESC LIMIT 500").bind(row.id),
     db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, startOfDayIST(now)),
     db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, startOfMonthIST(now)),
+    db().prepare("SELECT COALESCE(AVG(stars), 0) AS average, COUNT(*) AS n FROM ratings WHERE shop = ? AND created_at > ?").bind(row.id, now - 30 * DAY),
+    db().prepare("SELECT stars, comment, table_id, created_at FROM ratings WHERE shop = ? ORDER BY created_at DESC LIMIT 6").bind(row.id),
   ]);
+  const ra = ratingAvg.results[0] as { average: number; n: number };
   const t = today.results[0] as { total: number; n: number }, m = month.results[0] as { total: number; n: number };
   return {
     ...parseSettings(row.settings),
@@ -140,6 +154,51 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     bills: (bills.results as BillRow[]).map(toBill),
     loyalty: isOwner ? Object.fromEntries((loyalty.results as { customer: string; stamps: number }[]).map((l) => [l.customer, l.stamps])) : {},
     stats: { todayRevenue: t.total, todayBills: t.n, monthRevenue: isOwner ? m.total : 0, monthBills: isOwner ? m.n : 0 },
+    ratings: canReview ? {
+      average: Math.round(ra.average * 10) / 10, count: ra.n,
+      recent: (ratingRecent.results as { stars: number; comment: string; table_id: string; created_at: number }[]).map((r): Rating => ({ stars: r.stars, comment: r.comment, table: r.table_id, created: r.created_at })),
+    } : undefined,
+    addons: isOwner ? parseAddons(row.addons) : undefined,
+  };
+}
+
+/** Paid bills, takings and best sellers for one period (owner and managers). */
+export async function loadSales(row: ShopRow, range: SalesRange): Promise<SalesReport> {
+  const now = Date.now(), today = startOfDayIST(now);
+  const from = range === "today" ? today : range === "week" ? today - 6 * DAY : range === "month" ? startOfMonthIST(now) : 0;
+  const [sum, methods, bills, lines, rated] = await db().batch([
+    db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, from),
+    db().prepare("SELECT method, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ? GROUP BY method ORDER BY total DESC").bind(row.id, from),
+    db().prepare("SELECT b.id, b.invoice, b.table_id, b.session, b.amount, b.method, b.paid_at, r.stars FROM bills b LEFT JOIN ratings r ON r.bill = b.id WHERE b.shop = ? AND b.status = 'Paid' AND b.paid_at >= ? ORDER BY b.paid_at DESC LIMIT 300").bind(row.id, from),
+    db().prepare(`SELECT o.items, o.table_id, o.session FROM orders o JOIN bills b ON b.shop = o.shop AND b.table_id = o.table_id AND b.session = o.session
+      WHERE o.shop = ? AND b.status = 'Paid' AND b.paid_at >= ? LIMIT 6000`).bind(row.id, from),
+    db().prepare("SELECT COALESCE(AVG(stars), 0) AS average, COUNT(*) AS n FROM ratings WHERE shop = ? AND created_at >= ?").bind(row.id, from),
+  ]);
+  const s = parseSettings(row.settings);
+  const tableName = (id: string) => s.tables.find((t) => t.id === id)?.name ?? "Table";
+  const top = new Map<string, { name: string; qty: number; amount: number }>(), perVisit = new Map<string, string[]>();
+  let items = 0;
+  for (const o of lines.results as { items: string; table_id: string; session: string }[]) {
+    let parsed: { name: string; qty: number; price: number }[] = [];
+    try { parsed = JSON.parse(o.items); } catch { /* skip a damaged row */ }
+    const key = o.table_id + "|" + o.session, list = perVisit.get(key) ?? [];
+    for (const l of parsed) {
+      const t = top.get(l.name) ?? { name: l.name, qty: 0, amount: 0 };
+      t.qty += l.qty; t.amount += l.qty * l.price; top.set(l.name, t);
+      items += l.qty; list.push(`${l.qty}× ${l.name}`);
+    }
+    perVisit.set(key, list);
+  }
+  const total = sum.results[0] as { total: number; n: number }, r = rated.results[0] as { average: number; n: number };
+  return {
+    range, from,
+    summary: { revenue: total.total, bills: total.n, average: total.n ? Math.round((total.total / total.n) * 100) / 100 : 0, orders: lines.results.length, items, rating: Math.round(r.average * 10) / 10, ratings: r.n },
+    methods: (methods.results as { method: string; total: number; n: number }[]).map((m) => ({ method: m.method || "UPI", amount: m.total, bills: m.n })),
+    top: [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 8),
+    bills: (bills.results as { id: string; invoice: string; table_id: string; session: string; amount: number; method: string; paid_at: number; stars: number | null }[]).map((b) => ({
+      id: b.id, invoice: b.invoice || "#" + b.id.slice(0, 5).toUpperCase(), table: tableName(b.table_id), amount: b.amount, method: b.method || "UPI",
+      paid: b.paid_at, rating: b.stars ?? 0, items: (perVisit.get(b.table_id + "|" + b.session) ?? []).join(", "),
+    })),
   };
 }
 

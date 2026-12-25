@@ -1,6 +1,6 @@
 # RestroView
 
-QR-code ordering for restaurants and cafés. Diners scan a table QR, order from their phone and pay to the restaurant's UPI ID; the kitchen sees orders live, staff confirm payments, and returning guests collect visit stamps.
+QR-code ordering for restaurants and cafés. Diners scan a table QR, order from their phone and pay to the restaurant's UPI ID; the kitchen sees orders live, paid tables free up on their own, and returning guests collect visit stamps.
 
 RestroView is multi-restaurant: owners register, the platform **Super Admin** approves them and manages subscriptions.
 
@@ -8,10 +8,10 @@ RestroView is multi-restaurant: owners register, the platform **Super Admin** ap
 
 | Who | What they can do |
 | --- | --- |
-| **Customer** (no login) | Scan table QR → browse menu → order → request bill → pay via UPI → collect loyalty stamps with mobile number |
-| **Restaurant owner** | Menu, tables & printable QR codes, staff accounts, live orders, billing, loyalty, branding (logo, colour, UPI ID and UPI scanner), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
-| **Staff** | Manager: menu, tables and verifying bills. Kitchen: live orders, marks dishes sold out. Waiter / Cashier: live orders, tables and bills. Only the owner or a manager can verify a payment |
-| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), choose the starting plan for new sign-ups, activity log |
+| **Customer** (no login) | Scan table QR → browse menu (with food photos) → order → once served, **Add more** or **Generate bill** → pay via UPI and tap "I have paid" (no approval step) → rate the visit (required) → collect loyalty stamps with mobile number |
+| **Restaurant owner** | Menu with food photos, tables & printable QR codes (filter occupied / available), staff accounts, live orders, billing, sales (today / 7 days / month / all time, best sellers, payment methods, CSV export), guest ratings, loyalty, branding (logo, colour, UPI ID and UPI scanner), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
+| **Staff** | Manager: menu, tables, live orders, bills and sales; can remove served orders from the board. Kitchen: live orders, marks dishes sold out. Waiter / Cashier: live orders, tables and bills. Guests mark their own bill paid; the owner or a manager can still mark a cash bill paid |
+| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), give any restaurant a single module as an add-on outside its plan (it stays through plan changes), choose the starting plan for new sign-ups, activity log |
 
 New owners pick a logo and theme at sign-up and can set up their dashboard straight away; guests can order once the Super Admin approves the restaurant.
 

@@ -2,11 +2,11 @@ import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "@/lib/auth";
 import {
-  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { canDo, DEFAULT_ACCENT, itemsTotal, MAX_TABLES, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
+import { canDo, DEFAULT_ACCENT, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +59,7 @@ async function resolveSession(shop: string, table: Table, session: string) {
 async function visit(shop: string, table: Table, session: string) {
   const [orders, bills] = await db().batch([
     db().prepare("SELECT * FROM orders WHERE shop = ? AND table_id = ? AND session = ? ORDER BY created_at").bind(shop, table.id, session),
-    db().prepare("SELECT * FROM bills WHERE shop = ? AND table_id = ? AND session = ?").bind(shop, table.id, session),
+    db().prepare("SELECT b.*, r.stars AS rating FROM bills b LEFT JOIN ratings r ON r.bill = b.id WHERE b.shop = ? AND b.table_id = ? AND b.session = ?").bind(shop, table.id, session),
   ]);
   return { orders: (orders.results as Parameters<typeof toOrder>[0][]).map(toOrder), bills: (bills.results as Parameters<typeof toBill>[0][]).map(toBill) };
 }
@@ -89,7 +89,7 @@ async function customerAction(p: Record<string, unknown>) {
   const now = Date.now();
   const f = featuresOf(row);
   if (p.action === "order") need(f.ordering, "Ordering");
-  else if (p.action === "bill" || p.action === "payment") need(f.billing, "Billing");
+  else if (p.action === "bill" || p.action === "payment" || p.action === "rate") need(f.billing, "Billing");
   else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
 
   switch (p.action) {
@@ -122,11 +122,23 @@ async function customerAction(p: Record<string, unknown>) {
       }
       break;
     case "payment":
+      // The guest pays the restaurant's UPI directly and marks the bill paid: no approval step.
       if (!bill || bill.status === "Paid") fail("This bill is not awaiting payment.");
-      await db().prepare("UPDATE bills SET status = 'Verification', method = ? WHERE id = ? AND status <> 'Paid'").bind(clean(p.method, 30) || "UPI", bill.id).run();
+      await db().prepare("UPDATE bills SET status = 'Paid', method = ?, paid_at = ? WHERE id = ? AND status <> 'Paid'")
+        .bind(clean(p.method, 30) || "UPI", now, bill.id).run();
       break;
+    case "rate": {
+      // Every paid bill gets one rating; the guest must give it before collecting a stamp.
+      if (!bill || bill.status !== "Paid") fail("You can rate your visit once the bill is paid.");
+      const stars = Number(p.stars);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("Choose 1 to 5 stars.");
+      await db().prepare("INSERT INTO ratings (bill, shop, table_id, stars, comment, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (bill) DO NOTHING")
+        .bind(bill!.id, row.id, table.id, stars, clean(p.comment, 300), now).run();
+      break;
+    }
     case "stamp": {
       const customer = mobile(p.customer);
+      if (!bill?.rating) fail("Please rate your visit first.");
       const claim = await db().prepare("UPDATE bills SET claimed = 1 WHERE id = ? AND status = 'Paid' AND claimed = 0").bind(bill?.id ?? "").run();
       if (!claim.meta.changes) fail("A visit stamp can be claimed once, after payment is confirmed.");
       const res = await db()
@@ -192,7 +204,8 @@ async function staffAction(p: Record<string, unknown>, user: User) {
     await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ?").bind(p.status, id, row.id).run();
   } else if (p.action === "confirm") {
     need(features.billing, "Billing");
-    if (!canDo(role, "confirm")) fail("Only the owner or a manager can verify payments.");
+    // Guests mark their own bill paid. This is the fallback for cash paid at the counter.
+    if (!canDo(role, "confirm")) fail("Only the owner or a manager can mark a bill paid.");
     await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
   } else {
     // Owners can do everything; staff only what their role allows (see ROLE_ACTIONS).
@@ -287,16 +300,26 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
     case "menu": {
       const price = Number(p.price), name = clean(p.name);
       if (!name || !Number.isFinite(price) || price < 0 || price > 100000) fail("Enter a valid item name and price.");
+      // photo: undefined keeps the current one, "" removes it, a data URL replaces it.
+      const photo = typeof p.photo === "string" ? p.photo : undefined;
+      if (photo && !isValidImage(photo)) fail("Food photo must be a PNG, JPG or WebP under 180 KB.");
       return editSettings(row.id, (s) => {
-        const item = {
-          id: id || uid(), name, category: clean(p.category, 40) || "Other", price: Math.round(price * 100) / 100,
-          description: clean(p.description, 200), available: p.available !== false, emoji: clean(p.emoji, 8) || "🍽️",
+        const i = s.menu.findIndex((x) => x.id === id);
+        const before = i >= 0 ? s.menu[i] : undefined;
+        const item: MenuItem = {
+          id: before?.id ?? uid(), name, category: clean(p.category, 40) || "Other", price: Math.round(price * 100) / 100,
+          description: clean(p.description, 200), available: before ? before.available : p.available !== false,
+          photo: photo === undefined ? before?.photo ?? "" : photo ? uid().slice(0, 10) : "",
         };
-        const i = s.menu.findIndex((x) => x.id === item.id);
-        if (i >= 0) s.menu[i] = item;
+        if (before) s.menu[i] = item;
         else if (s.menu.length >= 500) fail("You can add up to 500 menu items.");
         else s.menu.push(item);
-        return {};
+        if (photo === undefined) return {};
+        return {
+          after: [photo
+            ? db().prepare("INSERT INTO menu_images (shop, item, image) VALUES (?, ?, ?) ON CONFLICT (shop, item) DO UPDATE SET image = excluded.image").bind(row.id, item.id, photo)
+            : db().prepare("DELETE FROM menu_images WHERE shop = ? AND item = ?").bind(row.id, item.id)],
+        };
       });
     }
 
@@ -310,7 +333,7 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
     case "deleteMenu":
       return editSettings(row.id, (s) => {
         s.menu = s.menu.filter((x) => x.id !== id);
-        return {};
+        return { after: [db().prepare("DELETE FROM menu_images WHERE shop = ? AND item = ?").bind(row.id, id)] };
       });
 
     case "addStaff": {
@@ -358,6 +381,17 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       return { notice: own ? "Staff details saved" : "Role updated. This person manages their own name and email." };
     }
 
+    case "clearOrder":
+    case "clearServed": {
+      // Takes served orders off the live board. They stay in the sales history.
+      need(features.ordering, "Ordering");
+      const res = p.action === "clearOrder"
+        ? await db().prepare("UPDATE orders SET cleared = 1 WHERE id = ? AND shop = ? AND status = 'Served'").bind(id, row.id).run()
+        : await db().prepare("UPDATE orders SET cleared = 1 WHERE shop = ? AND status = 'Served' AND cleared = 0").bind(row.id).run();
+      if (p.action === "clearOrder" && !res.meta.changes) fail("Only served orders can be removed.");
+      return { notice: p.action === "clearOrder" ? "Order removed from the board" : `${res.meta.changes} served order${res.meta.changes === 1 ? "" : "s"} cleared` };
+    }
+
     case "removeStaff":
       await db().prepare("DELETE FROM members WHERE id = ? AND shop = ?").bind(id, row.id).run();
       return;
@@ -403,6 +437,14 @@ export async function GET(req: Request) {
     }
     const user = await getUser();
     if (!user) return json({ error: "Please sign in to open your workspace." }, 401);
+    const salesShop = url.searchParams.get("sales");
+    if (salesShop) {
+      const row = (await getShop(salesShop.slice(0, 40))) ?? fail("Restaurant not found.");
+      const role = await roleIn(row, user);
+      if (!canOpen(row, role) || !canDo(role, "sales")) fail("Only the owner or a manager can see sales.");
+      const range = String(url.searchParams.get("range")) as SalesRange;
+      return json(await loadSales(row, range in SALES_RANGES ? range : "today"));
+    }
     const shops = (await myShops(user)).filter((r) => canOpen(r, r.role));
     return json({ user: { name: user.name, email: user.email }, shops: await Promise.all(shops.map((r) => loadWorkspace(r, r.role))) });
   } catch (e) {
