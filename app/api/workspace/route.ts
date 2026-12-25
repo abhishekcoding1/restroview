@@ -6,7 +6,7 @@ import {
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { canDo, DEFAULT_ACCENT, itemsTotal, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
+import { canDo, DEFAULT_ACCENT, itemsTotal, MAX_TABLES, ORDER_STATUSES, STAFF_ROLES, uid, type Features, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
@@ -192,7 +192,7 @@ async function staffAction(p: Record<string, unknown>, user: User) {
     await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ?").bind(p.status, id, row.id).run();
   } else if (p.action === "confirm") {
     need(features.billing, "Billing");
-    if (!["Owner", "Manager", "Cashier"].includes(role)) fail("Only the owner, a manager or a cashier can confirm payments.");
+    if (!canDo(role, "confirm")) fail("Only the owner or a manager can verify payments.");
     await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid'").bind(Date.now(), id, row.id).run();
   } else {
     // Owners can do everything; staff only what their role allows (see ROLE_ACTIONS).
@@ -250,13 +250,31 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       });
 
     case "addTable":
+      // One named table, or many at once ("Table 03" … "Table 102"), each with its own QR code.
       return editSettings(row.id, (s) => {
-        const name = clean(p.name, 40);
-        if (!name || s.tables.some((t) => t.name.toLowerCase() === name.toLowerCase())) fail("Enter a unique table name.");
-        if (s.tables.length >= 200) fail("You can add up to 200 tables.");
-        const table = { id: uid(), name, seats: Math.floor(num(p.seats, 1, 50, 2)), token: uid() };
-        s.tables.push(table);
-        return { after: [db().prepare("INSERT INTO table_links (token, shop) VALUES (?, ?)").bind(table.token, row.id)] };
+        const count = Math.floor(num(p.count, 1, MAX_TABLES, 1));
+        const room = MAX_TABLES - s.tables.length;
+        if (room <= 0) fail(`You can have up to ${MAX_TABLES} tables.`);
+        if (count > room) fail(`You can add ${room} more table${room === 1 ? "" : "s"} (limit ${MAX_TABLES}).`);
+        const taken = new Set(s.tables.map((t) => t.name.toLowerCase()));
+        const names: string[] = [];
+        const named = count === 1 ? clean(p.name, 40) : "";
+        if (named) {
+          if (taken.has(named.toLowerCase())) fail("A table with this name already exists.");
+          names.push(named);
+        } else {
+          for (let n = 1; names.length < count; n++) {
+            const name = "Table " + String(n).padStart(2, "0");
+            if (!taken.has(name.toLowerCase())) names.push(name);
+          }
+        }
+        const tables = names.map((name) => ({ id: uid(), name, seats: 0, token: uid() }));
+        s.tables.push(...tables);
+        return {
+          // One statement for any number of tables (D1 limits queries per request).
+          after: [db().prepare("INSERT INTO table_links (token, shop) SELECT value, ? FROM json_each(?)").bind(row.id, JSON.stringify(tables.map((t) => t.token)))],
+          result: { notice: tables.length === 1 ? `${tables[0].name} and its QR code are ready` : `${tables.length} tables and QR codes created` },
+        };
       });
 
     case "removeTable":

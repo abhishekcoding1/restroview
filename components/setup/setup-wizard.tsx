@@ -16,7 +16,6 @@ const STEPS = [
 ] as const;
 
 const TABLE_PRESETS = [4, 8, 12, 20];
-const SEAT_PRESETS = [2, 4, 6];
 const MAX_TABLES = 50;
 const SAMPLE_MENU = [["🍕", "Margherita pizza", "₹249"], ["🍔", "Classic burger", "₹149"], ["☕", "Cold coffee", "₹119"]] as const;
 
@@ -25,7 +24,7 @@ const validPhone = (v: string) => /^[0-9+\-\s]{10,20}$/.test(v.trim());
 
 export default function SetupWizard({ name, email, phone }: { name: string; email: string; phone: string }) {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ restaurant: "", address: "", phone, logo: "", accent: DEFAULT_ACCENT as string, tables: 8, seats: 4 });
+  const [form, setForm] = useState({ restaurant: "", address: "", phone, logo: "", accent: DEFAULT_ACCENT as string, tables: 8 });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const first = name.split(" ")[0] || "there";
@@ -153,10 +152,6 @@ export default function SetupWizard({ name, email, phone }: { name: string; emai
               </div>
               {form.tables > 0 && (
                 <>
-                  <div className="field setup-field"><span>Seats per table</span></div>
-                  <div className="setup-chips" role="group" aria-label="Seats per table">
-                    {SEAT_PRESETS.map((n) => <button type="button" key={n} className={form.seats === n ? "on" : ""} onClick={() => set("seats", n)}>{n} seats</button>)}
-                  </div>
                   <div className="setup-tables" aria-hidden="true">
                     {Array.from({ length: form.tables }, (_, i) => (
                       <span key={i} style={{ animationDelay: `${Math.min(i, 24) * 18}ms` }}><QrCode size={15} />T{String(i + 1).padStart(2, "0")}</span>
@@ -174,7 +169,7 @@ export default function SetupWizard({ name, email, phone }: { name: string; emai
               <div className="setup-review">
                 <div><span className="setup-review-icon"><Store size={18} /></span><div><small>Restaurant</small><b>{shownName}</b><p>{form.address} · {form.phone}</p></div><button type="button" onClick={() => go(0)}>Edit</button></div>
                 <div><span className="setup-review-icon" style={{ background: form.accent }}>{form.logo ? <img src={form.logo} alt="" /> : <Palette size={18} />}</span><div><small>Brand</small><b>{themeName(form.accent)} theme</b><p>{form.logo ? "Logo uploaded" : "No logo yet — initials will be used"}</p></div><button type="button" onClick={() => go(1)}>Edit</button></div>
-                <div><span className="setup-review-icon"><Grid2X2 size={18} /></span><div><small>Tables</small><b>{form.tables ? `${form.tables} tables · ${form.seats} seats each` : "No tables yet"}</b><p>{form.tables ? "A QR code will be ready for each one" : "Add tables anytime from your dashboard"}</p></div><button type="button" onClick={() => go(2)}>Edit</button></div>
+                <div><span className="setup-review-icon"><Grid2X2 size={18} /></span><div><small>Tables</small><b>{form.tables ? `${form.tables} ${form.tables === 1 ? "table" : "tables"}` : "No tables yet"}</b><p>{form.tables ? "A QR code will be ready for each one" : "Add tables anytime from your dashboard"}</p></div><button type="button" onClick={() => go(2)}>Edit</button></div>
               </div>
               <div className="setup-next">
                 <h3>What happens next</h3>

@@ -96,18 +96,21 @@ export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
  * and plans always stay with the owner.
  */
 export const ROLE_ACTIONS: Record<string, readonly string[]> = {
-  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable"],
+  // "confirm" = verifying a guest's payment. Only the owner and managers may do it.
+  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable", "confirm"],
   Kitchen: ["toggleMenu"],
   Waiter: [],
   Cashier: [],
 };
 export const ROLE_INFO: Record<string, string> = {
-  Manager: "Runs the restaurant: menu, tables & QR codes, live orders and payments.",
+  Manager: "Runs the restaurant: menu, tables & QR codes, live orders and verifying bills.",
   Kitchen: "Live orders, and marks dishes available or sold out.",
   Waiter: "Live orders and tables.",
-  Cashier: "Live orders, bills and confirming payments.",
+  Cashier: "Live orders and bills. The owner or a manager verifies each payment.",
 };
 export const canDo = (role: string, action: string) => role === "Owner" || !!ROLE_ACTIONS[role]?.includes(action);
+/** Tables a restaurant can have in total; any number up to the room left can be added in one go. */
+export const MAX_TABLES = 500;
 export const ORDER_STATUSES = ["New", "Preparing", "Ready", "Served"] as const;
 
 export const uid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);

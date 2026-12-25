@@ -26,12 +26,11 @@ export async function POST(req: Request) {
     const logo = typeof p.logo === "string" ? p.logo : "";
     if (logo && !isValidImage(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
     const count = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
-    const seats = Math.max(1, Math.min(20, Math.floor(Number(p.seats) || 4)));
 
     const already = await db().prepare("SELECT 1 FROM shops WHERE owner_id = ?").bind(user.id).first();
     if (already) return json({ redirect: "/dashboard" }, 200);
 
-    const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats, token: uid() }));
+    const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats: 0, token: uid() }));
     const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };
     const shopId = uid();
     const access = await newShopAccess();
@@ -41,9 +40,9 @@ export async function POST(req: Request) {
         `INSERT INTO shops (id, owner_id, settings, logo, features, plan, created_at)
          SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
       ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, Date.now(), user.id),
-      ...tables.map((t) =>
-        db().prepare("INSERT INTO table_links (token, shop) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?)").bind(t.token, shopId, shopId),
-      ),
+      // All table links in one statement (D1 limits queries per request).
+      db().prepare("INSERT INTO table_links (token, shop) SELECT value, ?1 FROM json_each(?2) WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?1)")
+        .bind(shopId, JSON.stringify(tables.map((t) => t.token))),
     ]);
     return json({ redirect: "/dashboard" }, 201);
   } catch {
