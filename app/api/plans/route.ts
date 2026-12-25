@@ -54,13 +54,12 @@ export async function GET() {
 }
 
 type NewRequest = Omit<PlanRequest, "id" | "status" | "created_at" | "method"> & { kind: RequestKind };
-const label = (r: NewRequest) => (r.kind === "addon" ? `${r.plan_name} add-on · monthly` : `${r.plan_name} plan · ${r.cycle}`);
+const label = (r: NewRequest) => (r.kind === "addon" ? `${r.plan_name} add-on · monthly` : r.kind === "service" ? `${r.plan_name} · one-time` : `${r.plan_name} plan · ${r.cycle}`);
 
-/** Starts a Razorpay checkout. The plan or add-on activates once the payment is verified (confirm or webhook). */
+/** Starts a Razorpay checkout. The plan or add-on activates (a service is booked) once the payment is verified (confirm or webhook). */
 async function checkout(pricing: Pricing, user: User, shopId: string, request: NewRequest) {
   const keys = onlineKeys(pricing);
   if (!keys) return json({ error: "Online payment is not available. Please pay by UPI." }, 409);
-  if (request.kind === "service") return json({ error: "Our team confirms the price of a service with you first." }, 400);
   if (request.amount < 100) return json({ error: "This cannot be paid online." }, 400);
   const id = uid();
   const order = await createOrder(keys, request.amount, id, { request: id, shop: shopId, plan: request.plan_name });

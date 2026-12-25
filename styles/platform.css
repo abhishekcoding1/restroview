@@ -203,3 +203,4 @@
 .services-editor>.smallbtn{align-self:flex-start}
 .plan-chip.addon{background:#e9f1f7;color:#18364a}
 .plan-chip.service{background:#0b2a43;color:#f4ae1f}
+.request-amount small.request-paid{color:#1f7a47;font-weight:700}

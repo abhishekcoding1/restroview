@@ -63,8 +63,8 @@
 
 .addon-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
 .addon-cards>div{background:#fff;border:1px solid #e1e8ee;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px}
-.addon-cards .extra-cta{margin-top:auto}.addon-cards>div>small{margin-bottom:12px}
-.addon-cards span{width:36px;height:36px;border-radius:10px;background:var(--rv-navy);color:var(--rv-gold);display:grid;place-items:center;margin-bottom:6px}
+.addon-cards .extra-cta{margin-top:auto;align-self:stretch}.addon-cards>div>small{margin-bottom:12px}
+.addon-cards>div>span:first-child{width:36px;height:36px;border-radius:10px;background:var(--rv-navy);color:var(--rv-gold);display:grid;place-items:center;margin-bottom:6px}
 .addon-cards b{font-size:14.5px;color:#142d3e}.addon-cards small{font-size:13px;color:var(--rv-gold-deep);font-weight:700}
 
 .pricing-steps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:s}
@@ -168,3 +168,13 @@ img.pricing-qr{image-rendering:auto;object-fit:contain;background:#fff;border:1p
 .checkout-includes.single{grid-template-columns:1fr}
 @media(max-width:1000px){.addon-feature{grid-template-columns:1fr}.addon-feature-art{min-height:150px}.addon-feature-buy{border-left:0;border-top:1px solid #f1e6cb}}
 @media(max-width:560px){.pricing-section-head h2{font-size:27px}.service-card-foot{flex-direction:column;align-items:stretch}.addon-feature-body,.addon-feature-buy{padding:22px}.service-card{padding:22px}.service-card ul{grid-template-columns:1fr}.addon-feature-art{flex-direction:row;flex-wrap:wrap;min-height:0}.addon-feature-art span{width:52px;height:52px;margin:0 6px 0 0}}
+
+/* Buying an add-on or a service */
+.extra-cta.buy{background:linear-gradient(135deg,#f7c04a,#e69910);color:var(--rv-deep)}
+.extra-cta.buy:hover{background:linear-gradient(135deg,#f4ae1f,#c98209)}
+.extra-buy{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.extra-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;background:none;cursor:pointer;font-size:13px;font-weight:700;color:#9c6008;text-decoration:underline;text-underline-offset:3px}
+.extra-link:hover{color:#18364a}
+.checkout-txn{display:grid;gap:6px;font-size:13.5px;font-weight:700;color:#142d3e}
+.checkout-txn small{font-weight:500;color:#7a6a45}
+.checkout-txn input{min-height:44px}

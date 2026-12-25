@@ -20,7 +20,9 @@ type RazorpayInstance = { open: () => void; on: (event: string, cb: (e: { error?
 declare global { interface Window { Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance } }
 
 /** Something an owner can buy here: a plan, one add-on module, or a service such as a website. */
-type Item = { kind: RequestKind; id: string; name: string; title: string; includes: string[]; amount: number; cycle: Cycle; period: string };
+type Item = { kind: RequestKind; id: string; name: string; title: string; includes: string[]; amount: number; cycle: Cycle; period: string; callback?: boolean };
+/** What the owner wrote on a request they say they already paid by UPI. */
+const PAID = "Paid by UPI";
 
 /** Loads Razorpay Checkout once, only when an owner pays online. */
 function loadRazorpay() {
@@ -87,6 +89,8 @@ export default function PricingView({ published, plans, addons, services, viewer
   const planItem = (p: Plan): Item => ({ kind: "plan", id: p.id, name: p.name, title: `${p.name} plan`, includes: p.features.map((k) => FEATURE_INFO[k].name), amount: priceFor(p, cycleOf(p)), cycle: cycleOf(p), period: cycleOf(p) === "yearly" ? "1 year" : "1 month" });
   const addonItem = (k: FeatureKey): Item => ({ kind: "addon", id: k, name: FEATURE_INFO[k].name, title: `${FEATURE_INFO[k].name} add-on`, includes: [FEATURE_INFO[k].description], amount: addons[k] ?? 0, cycle: "monthly", period: "1 month" });
   const serviceItem = (s: Service): Item => ({ kind: "service", id: s.id, name: s.name, title: s.name, includes: s.includes, amount: s.price, cycle: "monthly", period: "one-time" });
+  /** A service this restaurant already booked (paid or confirmed by the team). */
+  const bookedFor = (id: string) => owner?.requests.find((r) => r.shop === shopId && r.status === "activated" && r.kind === "service" && r.plan_id === id);
   const open = (item: Item) => { setChoice(item); setError(""); setSent(""); setSentTitle("Request sent"); };
 
   async function send(action: "request" | "cancel" | "confirm", body: Record<string, unknown>) {
@@ -114,7 +118,11 @@ export default function PricingView({ published, plans, addons, services, viewer
         prefill: c.prefill, theme: { color: "#18364a" },
         handler: async (res: RazorpayResult) => {
           const ok = await send("confirm", { order: res.razorpay_order_id, payment: res.razorpay_payment_id, signature: res.razorpay_signature });
-          if (ok) { setSentTitle(item.kind === "addon" ? "Add-on activated" : "Plan activated"); setSent(`Payment received. ${item.title} is now active for ${shop?.name ?? "your restaurant"}.`); }
+          if (!ok) return;
+          setSentTitle(item.kind === "service" ? "Booking confirmed" : item.kind === "addon" ? "Add-on activated" : "Plan activated");
+          setSent(item.kind === "service"
+            ? `Payment received. Our team will call you soon to start ${item.name} for ${shop?.name ?? "your restaurant"}.`
+            : `Payment received. ${item.title} is now active for ${shop?.name ?? "your restaurant"}.`);
         },
         modal: { ondismiss: () => setBusy(false) },
       });
@@ -141,10 +149,23 @@ export default function PricingView({ published, plans, addons, services, viewer
     if (viewer === "admin") return <a className="extra-cta ghost" href="/admin">Manage in Super Admin</a>;
     if (!owner) return null;
     if (!owner.shops.length) return <a className="extra-cta" href="/setup">Finish restaurant setup</a>;
-    if (owned) return <span className="extra-cta done"><BadgeCheck size={15} /> Active for {shop?.name}</span>;
+    if (owned) return <span className="extra-cta done"><BadgeCheck size={15} /><span>Active for {shop?.name}</span></span>;
+    const service = item.kind === "service";
+    if (service && bookedFor(item.id)) return <span className="extra-cta done"><BadgeCheck size={15} /><span>Booked · we&apos;ll call you</span></span>;
     const waiting = pendingFor(item.kind, item.id);
-    if (waiting) return <span className="extra-cta waiting"><Clock3 size={15} /> Requested<button className="linkbtn" disabled={busy} onClick={() => send("cancel", { id: waiting.id })}>Cancel</button></span>;
-    return <button className="extra-cta" onClick={() => open(item)}>{item.kind === "service" ? <><Phone size={15} /> Request a call back</> : <>Add to my plan <ArrowRight size={15} /></>}</button>;
+    if (waiting) {
+      const paid = waiting.reference?.startsWith(PAID);
+      return (
+        <span className="extra-cta waiting">
+          <Clock3 size={15} /><span>{paid ? "Payment being checked" : service ? "Call back requested" : "Requested"}</span>
+          {!paid && <button className="linkbtn" disabled={busy} onClick={() => send("cancel", { id: waiting.id })}>Cancel</button>}
+        </span>
+      );
+    }
+    const buy = <button className="extra-cta buy" onClick={() => open(item)}><Wallet size={15} /> {service ? `Pay & book · ${inr(item.amount)}` : "Buy now"}</button>;
+    if (!service) return buy;
+    const callback = <button className={item.amount ? "extra-link" : "extra-cta"} onClick={() => open({ ...item, amount: 0, callback: true })}><Phone size={14} /> {item.amount ? "or request a call back first" : "Request a call back"}</button>;
+    return item.amount ? <div className="extra-buy">{buy}{callback}</div> : callback;
   };
 
   if (!published) {
@@ -319,7 +340,8 @@ export default function PricingView({ published, plans, addons, services, viewer
         <details><summary>How do guests pay?</summary><p>On every plan, guests pay at your counter. When their food is served they get a message to pay at the counter, and you or a manager mark the bill paid. If you want guests to pay from their phone too, add UPI &amp; QR payments.</p></details>
         <details><summary>Does RestroView take a share of my restaurant&apos;s bills?</summary><p>No. Guests pay you directly, at the counter or by UPI to your own account. Your plan and add-ons are the only things you pay RestroView.</p></details>
         <details><summary>Can I upgrade my plan, say from Medium to Premium?</summary><p>Yes. Tap “Upgrade to” on the bigger plan and pay for it. Once it&apos;s activated, the extra modules switch on straight away and the new period is added after your current end date, so you lose no days.</p></details>
-        <details><summary>Is website development part of a plan?</summary><p>No. Website development, branding and SEO is a separate service done by our team. Request a call back and we&apos;ll agree the details and price with you.</p></details>
+        <details><summary>Is website development part of a plan?</summary><p>No. Website development, branding and SEO is a separate service done by our team. Book it by paying the starting price online, or request a call back first and we&apos;ll agree the details and price with you.</p></details>
+        <details><summary>How do I pay for an add-on or a service?</summary><p>Tap “Buy now” on the add-on or “Pay &amp; book” on the service, and pay in the checkout. {payment?.online ? "An add-on switches on right after the payment goes through." : "Once we verify the payment, an add-on switches on and our team calls you to start a service."}</p></details>
         <details><summary>What happens when my plan period ends?</summary><p>Renew before the end date to keep your dashboard and guest ordering running. Your menu, tables and records are kept.</p></details>
         <details><summary>What does yearly billing mean?</summary><p>You pay for 12 months at once, usually at a lower price than paying monthly.</p></details>
       </section>
@@ -327,7 +349,7 @@ export default function PricingView({ published, plans, addons, services, viewer
       {choice && shop && (
         <div className="modalback" onClick={() => !busy && setChoice(null)}>
           <section className="modal pricing-modal" role="dialog" aria-modal="true" aria-label={choice.title} onClick={(e) => e.stopPropagation()}>
-            <div className="modalhead"><h2>{sent ? sentTitle : choice.kind === "service" ? "Request a call back" : "Checkout"}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
+            <div className="modalhead"><h2>{sent ? sentTitle : choice.callback ? "Request a call back" : "Checkout"}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
             {sent ? (
               <div className="pricing-sent">
                 <CheckCircle2 size={44} />
@@ -337,14 +359,18 @@ export default function PricingView({ published, plans, addons, services, viewer
             ) : (
               <CheckoutPanel
                 item={choice} restaurant={shop.name} payment={payment} busy={busy} error={error} onPayOnline={() => payOnline(choice)}
-                onBuy={async (paid) => {
-                  if (await send("request", { kind: choice.kind, plan: choice.id, cycle: choice.cycle, reference: "" })) {
-                    setSentTitle(choice.kind === "service" ? "Request sent" : paid ? "Thank you!" : "Order placed");
-                    setSent(choice.kind === "service"
+                onBuy={async (paid, txn) => {
+                  const reference = paid ? [PAID, txn].filter(Boolean).join(" · ") : choice.callback ? "Call back requested" : "";
+                  if (await send("request", { kind: choice.kind, plan: choice.id, cycle: choice.cycle, reference })) {
+                    const service = choice.kind === "service";
+                    setSentTitle(choice.callback ? "Request sent" : paid ? "Thank you!" : "Order placed");
+                    setSent(choice.callback
                       ? `Our team will call you about ${choice.name} for ${shop.name} to agree the details and price.`
                       : paid
-                        ? `We'll switch on ${choice.title} for ${shop.name} as soon as your payment is verified.`
-                        : `Your ${choice.title} order for ${shop.name} is placed. RestroView will contact you to complete the payment, then it switches on.`);
+                        ? service
+                          ? `We'll verify your payment for ${choice.name} and call you to start the work for ${shop.name}.`
+                          : `We'll switch on ${choice.title} for ${shop.name} as soon as your payment is verified.`
+                        : `Your ${choice.title} order for ${shop.name} is placed. RestroView will contact you to complete the payment${service ? " and start the work." : ", then it switches on."}`);
                   }
                 }}
               />
@@ -359,16 +385,17 @@ export default function PricingView({ published, plans, addons, services, viewer
 /**
  * One-step checkout. Razorpay (when connected) takes the payment and activates the plan or add-on
  * straight away. Otherwise the owner pays RestroView's UPI and taps once; the Super Admin verifies.
- * A service is only requested here: the team confirms the price first.
+ * A service is booked by paying its starting price, or only requested (call back) so the team agrees the price first.
  */
 function CheckoutPanel({ item, restaurant, payment, busy, error, onPayOnline, onBuy }: {
   item: Item; restaurant: string; payment: Payment | null; busy: boolean; error: string;
-  onPayOnline: () => void; onBuy: (paid: boolean) => void;
+  onPayOnline: () => void; onBuy: (paid: boolean, txn: string) => void;
 }) {
-  const service = item.kind === "service";
+  const service = item.kind === "service", callback = !!item.callback;
   const amount = item.amount;
-  const online = !service && amount > 0 && !!payment?.online;
-  const manual = !service && amount > 0 && !online && !!(payment?.upi || payment?.qr);
+  const [txn, setTxn] = useState("");
+  const online = !callback && amount > 0 && !!payment?.online;
+  const manual = !callback && amount > 0 && !online && !!(payment?.upi || payment?.qr);
   const link = payment?.upi ? upiLink(payment.upi, payment.name, amount, item.title) : "";
   const Icon = service ? Globe : item.kind === "addon" ? Puzzle : Crown;
   return (
@@ -380,7 +407,10 @@ function CheckoutPanel({ item, restaurant, payment, busy, error, onPayOnline, on
       <ul className={"checkout-includes" + (item.includes.length === 1 ? " single" : "")}>
         {item.includes.map((x) => <li key={x}><Check size={15} /> {x}</li>)}
       </ul>
-      <div className="checkout-total"><span>{service ? "Starting from" : "Total"} <small>{service ? "final price agreed on the call" : `for ${item.period}`}</small></span><b>{amount ? inr(amount) : "On request"}</b></div>
+      <div className="checkout-total">
+        <span>{callback ? "Price" : service ? "Booking amount" : "Total"} <small>{callback ? "agreed with you on the call" : service ? "starting price" : `for ${item.period}`}</small></span>
+        <b>{amount ? inr(amount) : "On request"}</b>
+      </div>
 
       {manual && (
         <div className="pricing-pay">
@@ -392,20 +422,26 @@ function CheckoutPanel({ item, restaurant, payment, busy, error, onPayOnline, on
           </div>
         </div>
       )}
-      {payment?.note && !service && <p className="muted checkout-note">{payment.note}</p>}
+      {manual && (
+        <label className="checkout-txn">UPI transaction ID <small>optional · helps us find your payment faster</small>
+          <input value={txn} onChange={(e) => setTxn(e.target.value.replace(/[^\w-]/g, "").slice(0, 40))} placeholder="e.g. 412345678901" inputMode="numeric" />
+        </label>
+      )}
+      {payment?.note && !service && amount > 0 && <p className="muted checkout-note">{payment.note}</p>}
+      {service && !callback && <p className="muted checkout-note">If your website needs more than the starting package, we agree the extra work and price with you on the call before we do it.</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       {online ? (
         <button className="primary wide checkout-cta" disabled={busy} onClick={onPayOnline}><CreditCard size={17} /> {busy ? "Opening payment…" : `Pay ${inr(amount)}`}</button>
       ) : (
-        <button className="primary wide checkout-cta" disabled={busy} onClick={() => onBuy(manual)}>
-          {busy ? "Please wait…" : service ? <><Phone size={17} /> Request a call back</> : amount === 0 ? `Start ${item.name}` : manual ? "I've paid" : `Buy ${item.name} · ${inr(amount)}`}
+        <button className="primary wide checkout-cta" disabled={busy} onClick={() => onBuy(manual, txn)}>
+          {busy ? "Please wait…" : callback ? <><Phone size={17} /> Request a call back</> : amount === 0 ? `Start ${item.name}` : manual ? <><CheckCircle2 size={17} /> I&apos;ve paid {inr(amount)}</> : <><Wallet size={17} /> Buy {item.name} · {inr(amount)}</>}
         </button>
       )}
       <p className="checkout-foot">
-        {service ? "No payment now. Our team will call you on your registered number."
-          : online ? `Secure checkout by Razorpay · UPI, cards, netbanking · switches on right after payment`
-            : manual ? "Pay with the QR above, then tap the button. It switches on once we see the payment."
+        {callback ? "No payment now. Our team will call you on your registered number."
+          : online ? `Secure checkout by Razorpay · UPI, cards, netbanking · ${service ? "we call you right after payment" : "switches on right after payment"}`
+            : manual ? `Pay with the QR above, then tap the button. ${service ? "We call you once we see the payment." : "It switches on once we see the payment."}`
               : amount === 0 ? "No payment needed." : "No payment now. We'll contact you to complete it."}
       </p>
     </div>

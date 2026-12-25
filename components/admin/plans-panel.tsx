@@ -189,7 +189,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
     <>
       <section className="platform-card admin-table-card">
         <div className="plat-section-head">
-          <div><h2>Waiting for activation</h2><p>Plans, add-ons and services owners asked for. Check the payment in your UPI app, then activate: modules switch on automatically. For a service, call the owner first.</p></div>
+          <div><h2>Waiting for activation</h2><p>Plans, add-ons and services owners asked for. Check the payment in your UPI app, then activate: modules switch on automatically. For a service, call the owner first. Services paid online appear under Recent requests as paid.</p></div>
           <button className="primary smallbtn" onClick={() => open()} disabled={!pricing.plans.length || !businesses.length}><Crown size={15} /> Activate a plan</button>
         </div>
         {pending.length ? (
@@ -201,7 +201,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
                   <span className="feature-avatar" style={{ background: b?.logo ? "#fff" : b?.accent }}>{b?.logo ? <img src={b.logo} alt="" /> : (b?.name ?? "?").slice(0, 2).toUpperCase()}</span>
                   <div className="request-main"><b>{b?.name ?? "Restaurant"}</b><small>{b?.ownerName} · {b?.phone || b?.email}</small></div>
                   <div className="request-plan"><span className={"plan-chip " + (r.kind ?? "plan")}>{r.kind === "service" ? <Globe size={13} /> : r.kind === "addon" ? <Puzzle size={13} /> : <Crown size={13} />} {r.plan_name}</span><small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle === "yearly" ? "Yearly" : "Monthly"}</small></div>
-                  <div className="request-amount"><b>{inr(r.amount / 100)}</b><small>{r.reference ? `Ref: ${r.reference}` : "No reference given"}</small></div>
+                  <div className="request-amount"><b>{inr(r.amount / 100)}</b><small className={r.reference?.startsWith("Paid") ? "request-paid" : ""}>{r.reference || "No payment reference"}</small></div>
                   <small className="request-time"><Clock3 size={13} /> {date(r.created_at)}</small>
                   <div className="request-actions">
                     <button className="primary smallbtn" onClick={() => open(r)}><CheckCircle2 size={15} /> {r.kind === "service" ? "Confirm" : "Activate"}</button>
@@ -218,7 +218,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
         <section className="platform-card admin-table-card">
           <div className="plat-section-head"><div><h2>Recent requests</h2><p>Activated, declined and cancelled.</p></div></div>
           <div className="tablewrap"><table><thead><tr><th>Restaurant</th><th>Plan</th><th>Amount</th><th>Requested</th><th>Status</th></tr></thead>
-            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle}{r.method === "razorpay" ? " · Razorpay" : ""}</small></td><td>{inr(r.amount / 100)}{r.gateway_payment ? <small>{r.gateway_payment}</small> : null}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status}</span></td></tr>)}</tbody>
+            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle}{r.method === "razorpay" ? " · Razorpay" : ""}</small></td><td>{inr(r.amount / 100)}{r.gateway_payment ? <small>{r.gateway_payment}</small> : null}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status === "activated" && r.kind === "service" ? (r.method === "razorpay" ? "paid" : "confirmed") : r.status}</span></td></tr>)}</tbody>
           </table></div>
         </section>
       )}
