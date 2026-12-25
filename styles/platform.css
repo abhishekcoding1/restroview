@@ -191,3 +191,15 @@
 .reset-url{word-break:break-all;font-size:12.5px}
 .reset-send{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .reset-send>*{flex:1;justify-content:center;text-decoration:none}
+
+/* Plans & pricing: add-on-only modules and extra services */
+.addon-only{font-style:normal;margin-left:6px;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#fff3df;color:#9c6008}
+.services-editor{display:flex;flex-direction:column;gap:12px}
+.service-editor{border:1px solid #e6ecf0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:2px;background:#fbfcfd}
+.service-editor-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.service-editor-head .plan-editor-name{flex:1}
+.service-editor-flag{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#3c5466;cursor:pointer;margin-top:4px}
+.service-editor-flag input{width:auto;margin:0}
+.services-editor>.smallbtn{align-self:flex-start}
+.plan-chip.addon{background:#e9f1f7;color:#18364a}
+.plan-chip.service{background:#0b2a43;color:#f4ae1f}

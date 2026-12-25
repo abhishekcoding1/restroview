@@ -2,7 +2,7 @@
 // A restaurant's features always follow its plan: assigning a plan, or editing what a plan
 // includes, switches the matching modules on and the rest off. Owners pay RestroView by UPI
 // (the Super Admin verifies and activates) or by Razorpay (activates automatically).
-import { FEATURE_KEYS, type FeatureKey, type Features } from "./model";
+import { FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey, type Features } from "./model";
 
 export type Plan = {
   id: string;
@@ -19,11 +19,24 @@ export type Plan = {
   active: boolean;
 };
 
+/** Work RestroView does for a restaurant outside the software, e.g. a website. Paid once, separately from plans. */
+export type Service = {
+  id: string;
+  name: string;
+  tagline: string;
+  /** Rupees, one-time; shown as "from". 0 = price on request. */
+  price: number;
+  includes: string[];
+  active: boolean;
+};
+
 export type Pricing = {
   published: boolean;
   plans: Plan[];
-  /** Monthly price of each module bought on its own (0 or missing = not sold separately). */
+  /** Monthly price of each module bought on its own (0 = not sold separately). */
   addons: Partial<Record<FeatureKey, number>>;
+  /** Extra services such as website development. */
+  services: Service[];
   /**
    * How owners pay RestroView for a plan. Manual: UPI ID and/or an uploaded scanner, verified by the
    * Super Admin. Online: Razorpay checkout that activates the plan automatically (needs API keys).
@@ -33,9 +46,15 @@ export type Pricing = {
   defaultPlan: string;
 };
 
-/** An owner buying a plan. Manual UPI requests wait for the Super Admin; Razorpay ones activate on payment. */
+/** What an owner is buying: a plan, a single add-on module, or an extra service. */
+export type RequestKind = "plan" | "addon" | "service";
+
+/**
+ * An owner buying a plan, an add-on or a service. Manual UPI requests wait for the Super Admin;
+ * Razorpay ones activate on payment. For an add-on `plan_id` is the module key; for a service, its id.
+ */
 export type PlanRequest = {
-  id: string; shop: string; plan_id: string; plan_name: string; cycle: "monthly" | "yearly"; amount: number;
+  id: string; shop: string; kind?: RequestKind; plan_id: string; plan_name: string; cycle: "monthly" | "yearly"; amount: number;
   features: string; status: "pending" | "checkout" | "activated" | "declined" | "cancelled"; reference: string; note: string;
   created_at: number; resolved_at: number; method: "upi" | "razorpay"; gateway_order?: string; gateway_payment?: string;
 };
@@ -47,7 +66,14 @@ export const DEFAULT_PRICING: Pricing = {
     { id: "medium", name: "Medium", tagline: "Everything a busy restaurant needs to run the floor.", monthly: 999, yearly: 9990, features: ["ordering", "billing", "staff", "branding"], extras: ["Staff logins for kitchen & waiters", "Priority support"], popular: true, active: true },
     { id: "premium", name: "Premium", tagline: "All modules, including visit rewards for regulars.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding"], extras: ["Visit rewards & loyalty", "Dedicated onboarding call"], popular: false, active: true },
   ],
-  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149 },
+  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149, upi: 199 },
+  services: [
+    {
+      id: "website", name: "Website development", tagline: "Your restaurant's own website, designed and launched by our team.", price: 4999,
+      includes: ["Custom website with your menu & photos", "Branding: logo, colours & design", "SEO so guests find you on Google", "Domain, hosting & WhatsApp button set up"],
+      active: true,
+    },
+  ],
   payment: { upi: "", name: "RestroView", note: "", online: false },
   defaultPlan: "",
 };
@@ -70,7 +96,7 @@ export function sanitizePricing(v: unknown): Pricing | string {
     ids.add(id);
     plans.push({
       id, name, tagline: text(r.tagline, 120), monthly: num(r.monthly), yearly: num(r.yearly),
-      features: FEATURE_KEYS.filter((k) => Array.isArray(r.features) && r.features.includes(k)),
+      features: PLAN_FEATURE_KEYS.filter((k) => Array.isArray(r.features) && r.features.includes(k)),
       extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => text(x, 80)).filter(Boolean).slice(0, 8),
       popular: r.popular === true, active: r.active !== false,
     });
@@ -78,15 +104,32 @@ export function sanitizePricing(v: unknown): Pricing | string {
   // At most one "most popular" badge.
   let seen = false;
   for (const plan of plans) { if (plan.popular && !seen) seen = true; else plan.popular = false; }
+  // Every module keeps a price (0 = not sold). A module added later starts at its default price.
   const a = (p.addons ?? {}) as Record<string, unknown>;
   const addons: Pricing["addons"] = {};
-  for (const k of FEATURE_KEYS) { const price = num(a[k]); if (price > 0) addons[k] = price; }
+  for (const k of FEATURE_KEYS) addons[k] = num(k in a ? a[k] : DEFAULT_PRICING.addons[k]);
+  // Pricing saved before services existed gets the default list.
+  const rawServices = Array.isArray(p.services) ? p.services.slice(0, 6) : DEFAULT_PRICING.services;
+  const serviceIds = new Set<string>();
+  const services: Service[] = [];
+  for (const raw of rawServices) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const name = text(r.name, 40);
+    if (!name) return "Every service needs a name.";
+    let id = text(r.id, 24).replace(/[^a-z0-9-]/gi, "").toLowerCase() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24);
+    while (serviceIds.has(id)) id += "-2";
+    serviceIds.add(id);
+    services.push({
+      id, name, tagline: text(r.tagline, 140), price: num(r.price),
+      includes: (Array.isArray(r.includes) ? r.includes : []).map((x) => text(x, 80)).filter(Boolean).slice(0, 8), active: r.active !== false,
+    });
+  }
   const pay = (p.payment ?? {}) as Record<string, unknown>;
   const upi = text(pay.upi, 60);
   if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) return "Enter a valid UPI ID, like restroview@okaxis.";
   const wanted = text(p.defaultPlan, 24);
   const defaultPlan = plans.some((x) => x.id === wanted) ? wanted : "";
-  const pricing: Pricing = { published: p.published === true, plans, addons, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan };
+  const pricing: Pricing = { published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan };
   if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
   return pricing;
 }
@@ -98,7 +141,7 @@ export function parsePricing(raw: string | null | undefined): Pricing {
 
 /** Feature switches that match a plan: what it includes is on, everything else is off. */
 export const planFeatures = (keys: readonly string[]): Features =>
-  Object.fromEntries(FEATURE_KEYS.map((k) => [k, keys.includes(k)])) as Features;
+  Object.fromEntries(FEATURE_KEYS.map((k) => [k, PLAN_FEATURE_KEYS.includes(k) && keys.includes(k)])) as Features;
 
 export const priceFor = (plan: Plan, cycle: "monthly" | "yearly") => (cycle === "yearly" ? plan.yearly : plan.monthly);
 export const yearlySaving = (plan: Plan) => (plan.yearly > 0 && plan.monthly > 0 ? Math.max(0, Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100)) : 0);

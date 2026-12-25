@@ -6,7 +6,7 @@ import "@/styles/landing.css";
 import "@/styles/pricing.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pricing | RestroView", description: "Simple monthly and yearly plans for restaurants and cafés. Pick the modules you need." };
+export const metadata = { title: "Pricing | RestroView", description: "Simple monthly and yearly plans for restaurants and cafés. Pick the modules you need, add UPI & QR payments, or get a website built." };
 
 export default async function Pricing() {
   const user = await getUser();
@@ -20,6 +20,7 @@ export default async function Pricing() {
           published={pricing.published && plans.length > 0}
           plans={plans}
           addons={pricing.published ? pricing.addons : {}}
+          services={pricing.published ? pricing.services.filter((s) => s.active) : []}
           viewer={!user ? "guest" : user.isAdmin ? "admin" : "owner"}
         />
       </main>

@@ -1,7 +1,7 @@
 // Plan activation, shared by the Super Admin panel (manual UPI payments) and Razorpay checkout.
 import { db } from "./auth";
-import { dayEndIndia, loadPricing, type ShopRow } from "./business-access";
-import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type Features } from "./model";
+import { dayEndIndia, loadPricing, parseAddons, type ShopRow } from "./business-access";
+import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type FeatureKey, type Features } from "./model";
 import { planFeatures, type PlanRequest } from "./pricing";
 
 const DAY = 86400000;
@@ -34,6 +34,7 @@ export type Activation = {
 export async function activateRequest(request: PlanRequest, a: Activation) {
   const row = await db().prepare("SELECT * FROM shops WHERE id = ?").bind(request.shop).first<ShopRow>();
   if (!row) return false;
+  if (request.kind === "addon" || request.kind === "service") return activateExtra(request, row, a);
   const yearly = request.cycle === "yearly";
   const from = Math.max(a.now, row.access_status === "active" ? row.expiry_at : 0);
   const expiry = dayEndIndia(istDate(from + (yearly ? 365 : 30) * DAY));
@@ -48,13 +49,40 @@ export async function activateRequest(request: PlanRequest, a: Activation) {
       .bind(expiry, fee, JSON.stringify(after), request.plan_id, a.note, request.shop, request.id),
     db().prepare(`INSERT INTO access_events (id, shop, action, recorded_at, note, actor) SELECT ?, ?, 'plan activated', ?, ?, ? WHERE ${open}`)
       .bind(uid(), request.shop, a.now, [`${request.plan_name} · ${yearly ? "yearly" : "monthly"}`, change].filter(Boolean).join(" · "), a.actor, request.id),
-    db().prepare(`UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND status = 'pending' AND id <> ? AND ${open}`)
+    db().prepare(`UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND kind = 'plan' AND status = 'pending' AND id <> ? AND ${open}`)
       .bind(a.now, request.shop, request.id, request.id),
   ];
   if (a.paid > 0) statements.push(
     db().prepare(`INSERT INTO subscription_payments (id, shop, amount, recorded_at, expires_at, reference, recorded_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${open}`)
       .bind(uid(), request.shop, Math.round(a.paid * 100), a.now, expiry, a.reference || `${request.plan_name} plan`, a.actor, request.id));
   // Last: closing the request is what makes the statements above run only once.
+  statements.push(
+    db().prepare("UPDATE plan_requests SET status = 'activated', note = ?, resolved_at = ?, gateway_payment = ? WHERE id = ? AND status IN ('pending', 'checkout')")
+      .bind(a.note, a.now, a.gatewayPayment ?? "", request.id));
+  const results = await db().batch(statements);
+  return (results.at(-1)?.meta.changes ?? 0) > 0;
+}
+
+/**
+ * Activates an add-on (switches that one module on, on top of the plan) or confirms a service
+ * order (e.g. website development, delivered by the RestroView team). Records the payment.
+ */
+async function activateExtra(request: PlanRequest, row: ShopRow, a: Activation) {
+  const open = "EXISTS (SELECT 1 FROM plan_requests WHERE id = ? AND status IN ('pending', 'checkout'))";
+  const addon = request.kind === "addon";
+  const key = request.plan_id as FeatureKey;
+  if (addon && !FEATURE_KEYS.includes(key)) return false;
+  const statements = [
+    db().prepare(`INSERT INTO access_events (id, shop, action, recorded_at, note, actor) SELECT ?, ?, ?, ?, ?, ? WHERE ${open}`)
+      .bind(uid(), request.shop, addon ? "add-on" : "service", a.now, addon ? `${FEATURE_INFO[key].name} add-on bought` : `${request.plan_name} ordered`, a.actor, request.id),
+  ];
+  if (addon) {
+    const next = [...new Set([...parseAddons(row.addons), key])];
+    statements.unshift(db().prepare(`UPDATE shops SET addons = ?, version = version + 1 WHERE id = ? AND ${open}`).bind(JSON.stringify(next), request.shop, request.id));
+  }
+  if (a.paid > 0) statements.push(
+    db().prepare(`INSERT INTO subscription_payments (id, shop, amount, recorded_at, expires_at, reference, recorded_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${open}`)
+      .bind(uid(), request.shop, Math.round(a.paid * 100), a.now, row.expiry_at, a.reference || (addon ? `${request.plan_name} add-on` : request.plan_name), a.actor, request.id));
   statements.push(
     db().prepare("UPDATE plan_requests SET status = 'activated', note = ?, resolved_at = ?, gateway_payment = ? WHERE id = ? AND status IN ('pending', 'checkout')")
       .bind(a.note, a.now, a.gatewayPayment ?? "", request.id));

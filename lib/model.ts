@@ -30,9 +30,13 @@ export type Stats = { todayRevenue: number; todayBills: number; monthRevenue: nu
 
 /* ---------- feature access (controlled by the Super Admin) ---------- */
 
-export const FEATURE_KEYS = ["ordering", "billing", "loyalty", "staff", "branding"] as const;
+export const FEATURE_KEYS = ["ordering", "billing", "loyalty", "staff", "branding", "upi"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
+/** Modules that are never part of a plan: a restaurant gets them only by buying the add-on. */
+export const ADDON_ONLY: readonly FeatureKey[] = ["upi"];
+/** Modules a plan can include. */
+export const PLAN_FEATURE_KEYS = FEATURE_KEYS.filter((k) => !ADDON_ONLY.includes(k));
 
 export const FEATURE_INFO: Record<FeatureKey, { name: string; description: string; requires?: FeatureKey }> = {
   ordering: { name: "QR table ordering", description: "Guests order from their phone and the kitchen sees orders live. When off, the QR menu is view-only." },
@@ -40,6 +44,7 @@ export const FEATURE_INFO: Record<FeatureKey, { name: string; description: strin
   loyalty: { name: "Visit rewards", description: "Guests collect a stamp on every paid visit and unlock a discount.", requires: "billing" },
   staff: { name: "Staff accounts", description: "The owner can create logins for kitchen, waiters, cashiers and managers." },
   branding: { name: "Custom branding", description: "The restaurant's own logo and theme colour on the guest menu and QR codes." },
+  upi: { name: "UPI & QR payments", description: "Guests can also pay your UPI ID or scan your QR code from their bill; you or a manager confirm the payment. Sold separately as an add-on.", requires: "billing" },
 };
 
 /** Core modules every restaurant always has. */
@@ -49,19 +54,20 @@ export const CORE_FEATURES = [
   { name: "Dashboard & settings", description: "Overview, restaurant profile and tax settings." },
 ] as const;
 
-export const ALL_FEATURES: Features = { ordering: true, billing: true, loyalty: true, staff: true, branding: true };
+/** Everything a plan can include. Add-on-only modules stay off until bought. */
+export const ALL_FEATURES: Features = { ordering: true, billing: true, loyalty: true, staff: true, branding: true, upi: false };
 
-/** Stored choices: a missing key means on. */
+/** Stored choices: a missing key means on. Add-on-only modules never come from here. */
 export function parseFeatures(raw?: string | null): Features {
   let stored: Record<string, unknown> = {};
   try { stored = JSON.parse(raw || "{}") ?? {}; } catch { /* treat as all on */ }
-  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, stored[k] !== false])) as Features;
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, !ADDON_ONLY.includes(k) && stored[k] !== false])) as Features;
 }
 
-/** Choices with dependencies applied: billing needs ordering, rewards need billing. */
+/** Choices with dependencies applied: billing needs ordering; rewards and UPI payments need billing. */
 export function effectiveFeatures(f: Features): Features {
   const billing = f.billing && f.ordering;
-  return { ...f, billing, loyalty: f.loyalty && billing };
+  return { ...f, billing, loyalty: f.loyalty && billing, upi: f.upi && billing };
 }
 
 /* ---------- themes ---------- */

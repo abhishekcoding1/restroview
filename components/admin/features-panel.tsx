@@ -1,11 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Plus, Receipt, Search, Sparkles, Users, Utensils, X } from "lucide-react";
+import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Plus, QrCode, Receipt, Search, Sparkles, Users, Utensils, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
-import { CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/model";
+import { ADDON_ONLY, CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/model";
 import { inr, planFeatures, type Pricing } from "@/lib/pricing";
 
-const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette };
+const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, upi: QrCode };
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];
 const DEFAULTS = "defaults";
 
@@ -135,7 +135,7 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
                   ? business.addons.includes(k)
                     ? <span className="feature-addon on"><span className="feature-included on"><Check size={15} strokeWidth={3} /> Add-on</span><button className="ghost smallbtn" disabled={!!saving} onClick={() => addon(k, false)}><X size={14} /> Remove</button></span>
                     : <span className="feature-addon"><span className="feature-included"><Minus size={15} /> Not in plan</span><button className="secondary smallbtn" disabled={!!saving} onClick={() => addon(k, true)}><Plus size={14} /> {saving === "addon-" + k ? "Adding…" : "Give as add-on"}</button></span>
-                  : <span className={"feature-included" + (effective[k] ? " on" : "")}>{effective[k] ? <><Check size={15} strokeWidth={3} /> {business ? "In plan" : "Included"}</> : <><Minus size={15} /> Not in plan</>}</span>}
+                  : <span className={"feature-included" + (effective[k] ? " on" : "")}>{effective[k] ? <><Check size={15} strokeWidth={3} /> {business ? "In plan" : "Included"}</> : <><Minus size={15} /> {ADDON_ONLY.includes(k) ? "Add-on only" : "Not in plan"}</>}</span>}
               </div>
             );
           })}

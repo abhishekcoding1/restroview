@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Plus, Star, Trash2, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Globe, Plus, Puzzle, Star, Trash2, Wallet, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
-import { FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
-import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing } from "@/lib/pricing";
+import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey } from "@/lib/model";
+import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service } from "@/lib/pricing";
 import { ScannerPicker } from "@/components/payments/scanner";
 
 export type Gateway = { ready: boolean; webhook: boolean };
 
 const date = (v: number) => (v ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(v) : "—");
+const blankService = (): Service => ({ id: "", name: "New service", tagline: "", price: 0, includes: [], active: true });
+const KIND_LABEL = { plan: "Plan", addon: "Add-on", service: "Service" } as const;
 const blankPlan = (n: number): Plan => ({ id: "", name: `Plan ${n}`, tagline: "", monthly: 0, yearly: 0, features: ["ordering"], extras: [], popular: false, active: true });
 
 /** Super Admin editor for plans, prices, add-ons and where owners pay. */
@@ -27,6 +29,7 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
     const p = draft.plans[i];
     setPlan(i, { features: p.features.includes(k) ? p.features.filter((x) => x !== k) : FEATURE_KEYS.filter((x) => x === k || p.features.includes(x)) });
   };
+  const setService = (i: number, patch: Partial<Service>) => setDraft((d) => ({ ...d, services: d.services.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
   const save = async (next = draft) => { setBusy(true); if (await onSave(next)) setDraft(next); setBusy(false); };
 
   return (
@@ -61,7 +64,7 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
             <small className="plan-editor-hint">{p.yearly ? (yearlySaving(p) ? `Yearly saves ${yearlySaving(p)}% vs monthly.` : "Yearly price is not lower than 12 × monthly.") : "Set a yearly price to offer annual billing."}</small>
             <div className="plan-editor-label">Modules in this plan</div>
             <div className="plan-editor-features">
-              {FEATURE_KEYS.map((k) => {
+              {PLAN_FEATURE_KEYS.map((k) => {
                 const on = p.features.includes(k);
                 const req = FEATURE_INFO[k].requires;
                 const missing = on && req && !p.features.includes(req);
@@ -92,14 +95,32 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
       <div className="pricing-extra">
         <section className="platform-card">
           <h2>Single-module add-ons</h2>
-          <p className="muted">Optional. Shown on the pricing page for owners who need one more module. Leave 0 to hide.</p>
+          <p className="muted">Shown on the pricing page; owners buy them on top of their plan. Leave 0 to hide. UPI &amp; QR payments is in no plan: it is sold only as an add-on.</p>
           <div className="addon-grid">
             {FEATURE_KEYS.map((k) => (
-              <label key={k} className="field"><span>{FEATURE_INFO[k].name} (₹/month)</span>
+              <label key={k} className="field"><span>{FEATURE_INFO[k].name}{ADDON_ONLY.includes(k) && <em className="addon-only">add-on only</em>} (₹/month)</span>
                 <input type="number" min={0} value={draft.addons[k] ?? 0} onChange={(e) => setDraft({ ...draft, addons: { ...draft.addons, [k]: Number(e.target.value) } })} />
               </label>
             ))}
           </div>
+        </section>
+        <section className="platform-card services-editor">
+          <h2>Extra services</h2>
+          <p className="muted">Work your team does outside the software, such as website development. Not part of any plan; owners request it on the pricing page and you confirm the price.</p>
+          {draft.services.map((s, i) => (
+            <div key={i} className="service-editor">
+              <div className="service-editor-head">
+                <span className="paymethod-icon"><Globe size={17} /></span>
+                <input className="plan-editor-name" value={s.name} maxLength={40} aria-label="Service name" onChange={(e) => setService(i, { name: e.target.value })} />
+                <button className="iconbutton danger-text" onClick={() => setDraft({ ...draft, services: draft.services.filter((_, j) => j !== i) })} aria-label={"Delete " + s.name}><Trash2 size={15} /></button>
+              </div>
+              <label className="field"><span>Short description</span><input value={s.tagline} maxLength={140} onChange={(e) => setService(i, { tagline: e.target.value })} /></label>
+              <label className="field"><span>Starting price (₹, one-time) <small>0 = price on request</small></span><input type="number" min={0} value={s.price} onChange={(e) => setService(i, { price: Number(e.target.value) })} /></label>
+              <label className="field"><span>What&apos;s included <small>(one per line)</small></span><textarea rows={4} value={s.includes.join("\n")} onChange={(e) => setService(i, { includes: e.target.value.split("\n").slice(0, 8) })} /></label>
+              <label className="service-editor-flag"><input type="checkbox" checked={s.active} onChange={(e) => setService(i, { active: e.target.checked })} /> Show on pricing page</label>
+            </div>
+          ))}
+          {draft.services.length < 6 && <button className="secondary smallbtn" onClick={() => setDraft({ ...draft, services: [...draft.services, blankService()] })}><Plus size={15} /> Add a service</button>}
         </section>
         <section className="platform-card">
           <h2>How owners pay you</h2>
@@ -145,6 +166,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
   const [busy, setBusy] = useState(false);
   const byId = (id: string) => businesses.find((b) => b.id === id);
   const pending = requests.filter((r) => r.status === "pending"), history = requests.filter((r) => r.status !== "pending");
+  const kind = form?.request?.kind ?? "plan";
   const plan = pricing.plans.find((p) => p.id === form?.plan);
   const amount = form?.request ? form.request.amount / 100 : plan ? (form?.cycle === "yearly" ? plan.yearly : plan.monthly) : 0;
 
@@ -158,7 +180,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
     const ok = await onAct(form.request
       ? { action: "activatePlan", request: form.request.id, paidAmount: form.paidAmount, reference: form.reference, note: form.note }
       : { action: "activatePlan", id: form.shop, plan: form.plan, cycle: form.cycle, paidAmount: form.paidAmount, reference: form.reference, note: form.note },
-    `${form.request?.plan_name ?? plan?.name ?? "Plan"} activated for ${byId(form.shop)?.name ?? "the restaurant"}.`);
+    `${form.request?.plan_name ?? plan?.name ?? "Plan"} ${kind === "service" ? "confirmed" : "activated"} for ${byId(form.shop)?.name ?? "the restaurant"}.`);
     setBusy(false);
     if (ok) setForm(null);
   };
@@ -167,7 +189,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
     <>
       <section className="platform-card admin-table-card">
         <div className="plat-section-head">
-          <div><h2>Waiting for activation</h2><p>Check the payment in your UPI app, then activate. The plan&apos;s modules switch on automatically.</p></div>
+          <div><h2>Waiting for activation</h2><p>Plans, add-ons and services owners asked for. Check the payment in your UPI app, then activate: modules switch on automatically. For a service, call the owner first.</p></div>
           <button className="primary smallbtn" onClick={() => open()} disabled={!pricing.plans.length || !businesses.length}><Crown size={15} /> Activate a plan</button>
         </div>
         {pending.length ? (
@@ -178,36 +200,36 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
                 <article key={r.id} className="request-card">
                   <span className="feature-avatar" style={{ background: b?.logo ? "#fff" : b?.accent }}>{b?.logo ? <img src={b.logo} alt="" /> : (b?.name ?? "?").slice(0, 2).toUpperCase()}</span>
                   <div className="request-main"><b>{b?.name ?? "Restaurant"}</b><small>{b?.ownerName} · {b?.phone || b?.email}</small></div>
-                  <div className="request-plan"><span className="plan-chip"><Crown size={13} /> {r.plan_name}</span><small>{r.cycle === "yearly" ? "Yearly" : "Monthly"}</small></div>
+                  <div className="request-plan"><span className={"plan-chip " + (r.kind ?? "plan")}>{r.kind === "service" ? <Globe size={13} /> : r.kind === "addon" ? <Puzzle size={13} /> : <Crown size={13} />} {r.plan_name}</span><small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle === "yearly" ? "Yearly" : "Monthly"}</small></div>
                   <div className="request-amount"><b>{inr(r.amount / 100)}</b><small>{r.reference ? `Ref: ${r.reference}` : "No reference given"}</small></div>
                   <small className="request-time"><Clock3 size={13} /> {date(r.created_at)}</small>
                   <div className="request-actions">
-                    <button className="primary smallbtn" onClick={() => open(r)}><CheckCircle2 size={15} /> Activate</button>
+                    <button className="primary smallbtn" onClick={() => open(r)}><CheckCircle2 size={15} /> {r.kind === "service" ? "Confirm" : "Activate"}</button>
                     <button className="secondary smallbtn" onClick={() => onAct({ action: "declinePlan", request: r.id }, "Request declined.")}><X size={15} /> Decline</button>
                   </div>
                 </article>
               );
             })}
           </div>
-        ) : <div className="platform-empty"><Wallet size={32} /><h3>No pending requests</h3><p>When an owner chooses a plan on the pricing page, it appears here.</p></div>}
+        ) : <div className="platform-empty"><Wallet size={32} /><h3>No pending requests</h3><p>When an owner chooses a plan, an add-on or a service on the pricing page, it appears here.</p></div>}
       </section>
 
       {history.length > 0 && (
         <section className="platform-card admin-table-card">
           <div className="plat-section-head"><div><h2>Recent requests</h2><p>Activated, declined and cancelled.</p></div></div>
           <div className="tablewrap"><table><thead><tr><th>Restaurant</th><th>Plan</th><th>Amount</th><th>Requested</th><th>Status</th></tr></thead>
-            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{r.cycle}{r.method === "razorpay" ? " · Razorpay" : ""}</small></td><td>{inr(r.amount / 100)}{r.gateway_payment ? <small>{r.gateway_payment}</small> : null}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status}</span></td></tr>)}</tbody>
+            <tbody>{history.slice(0, 50).map((r) => <tr key={r.id}><td><b>{byId(r.shop)?.name ?? "Restaurant"}</b></td><td>{r.plan_name}<small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle}{r.method === "razorpay" ? " · Razorpay" : ""}</small></td><td>{inr(r.amount / 100)}{r.gateway_payment ? <small>{r.gateway_payment}</small> : null}</td><td>{date(r.created_at)}</td><td><span className={"access-badge " + (r.status === "activated" ? "active" : r.status === "declined" ? "rejected" : "removed")}>{r.status}</span></td></tr>)}</tbody>
           </table></div>
         </section>
       )}
 
       {form && (
         <div className="modalback" onClick={() => !busy && setForm(null)}>
-          <section className="modal admin-modal" role="dialog" aria-modal="true" aria-label="Activate plan" onClick={(e) => e.stopPropagation()}>
-            <div className="modalhead"><h2>Activate plan</h2><button className="iconbutton" onClick={() => setForm(null)} aria-label="Close"><X /></button></div>
+          <section className="modal admin-modal" role="dialog" aria-modal="true" aria-label="Activate" onClick={(e) => e.stopPropagation()}>
+            <div className="modalhead"><h2>{kind === "service" ? "Confirm service order" : kind === "addon" ? "Activate add-on" : "Activate plan"}</h2><button className="iconbutton" onClick={() => setForm(null)} aria-label="Close"><X /></button></div>
             <form onSubmit={submit}>
               {form.request ? (
-                <p><b>{byId(form.shop)?.name}</b> · {form.request.plan_name} · {form.request.cycle}</p>
+                <p><b>{byId(form.shop)?.name}</b> · {form.request.plan_name} · {kind === "plan" ? form.request.cycle : KIND_LABEL[kind]}</p>
               ) : (
                 <>
                   <label className="field"><span>Restaurant</span>
@@ -226,16 +248,19 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
                 </>
               )}
               <div className="activation-summary">
-                <div><small>Plan price</small><b>{inr(amount)}</b></div>
-                <div><small>Access extends by</small><b>{form.cycle === "yearly" ? "365 days" : "30 days"}</b></div>
+                <div><small>{kind === "service" ? "Starting price" : kind === "addon" ? "Add-on price" : "Plan price"}</small><b>{amount ? inr(amount) : "On request"}</b></div>
+                {kind === "plan" ? <div><small>Access extends by</small><b>{form.cycle === "yearly" ? "365 days" : "30 days"}</b></div>
+                  : <div><small>{kind === "addon" ? "Switches on" : "Delivered by"}</small><b>{kind === "addon" ? "Right away" : "Your team"}</b></div>}
               </div>
               <div className="formrow">
                 <label className="field"><span>Amount received (₹)</span><input type="number" min={0} step=".01" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} /></label>
                 <label className="field"><span>Payment reference</span><input value={form.reference} maxLength={150} placeholder="UPI transaction ID" onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
               </div>
               <label className="field"><span>Message to owner (optional)</span><textarea value={form.note} maxLength={300} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-              <p className="muted">The restaurant is approved, its modules switch to exactly what this plan includes, and the payment is recorded.</p>
-              <button className="primary wide" disabled={busy || !form.shop || (!form.request && !plan)}>{busy ? "Activating…" : "Confirm payment & activate"}</button>
+              <p className="muted">{kind === "addon" ? "The module switches on for this restaurant on top of its plan, and the payment is recorded. You can remove it later in Feature access."
+                : kind === "service" ? "Marks the order confirmed and records what you received. Enter the final price you agreed with the owner."
+                  : "The restaurant is approved, its modules switch to exactly what this plan includes, and the payment is recorded."}</p>
+              <button className="primary wide" disabled={busy || !form.shop || (!form.request && !plan)}>{busy ? "Saving…" : kind === "service" ? "Confirm order" : "Confirm payment & activate"}</button>
             </form>
           </section>
         </div>

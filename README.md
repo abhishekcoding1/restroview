@@ -8,10 +8,10 @@ RestroView is multi-restaurant: owners register, the platform **Super Admin** ap
 
 | Who | What they can do |
 | --- | --- |
-| **Customer** (no login) | Scan table QR → browse menu (with food photos) → order → once served, a popup asks them to **pay at the counter** (they can still **Add more**) → the owner or a manager marks it paid → the guest rates the visit (required) → collect loyalty stamps with mobile number. Payments never go through RestroView. After a finished visit, the next scan starts a clean visit, so nobody sees an earlier bill |
+| **Customer** (no login) | Scan table QR → browse menu (with food photos) → order → once served, a popup asks them to **pay at the counter** (they can still **Add more**) → the owner or a manager marks it paid → the guest rates the visit (required) → collect loyalty stamps with mobile number. With the **UPI & QR payments** add-on the guest can also pay the restaurant's own UPI from the bill and tap “I have paid”; the owner or a manager confirms it. Payments never go through RestroView. After a finished visit, the next scan starts a clean visit, so nobody sees an earlier bill |
 | **Restaurant owner** | Menu with food photos, tables & printable QR codes (filter occupied / available), staff accounts, live orders, billing, sales (today / 7 days / month / all time, best sellers, payment methods, CSV export), guest ratings, loyalty, branding (logo, colour), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
 | **Staff** | Manager: menu, tables, live orders, bills and sales; can remove served orders from the board. Kitchen: live orders, marks dishes sold out. Waiter / Cashier: live orders, tables and bills. Guests pay at the counter; the owner or a manager marks the bill paid |
-| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), give any restaurant a single module as an add-on outside its plan (it stays through plan changes), choose the starting plan for new sign-ups, activity log |
+| **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), give any restaurant a single module as an add-on outside its plan (it stays through plan changes), sell add-ons (such as **UPI & QR payments**, which is in no plan) and extra services (such as **Website development**) that owners request on `/pricing`, choose the starting plan for new sign-ups, activity log |
 
 New owners pick a logo and theme at sign-up and can set up their dashboard straight away; guests can order once the Super Admin approves the restaurant.
 
@@ -61,7 +61,7 @@ lib/                         Logic shared by pages and APIs (no UI)
   auth.ts                    sessions, password hashing
   business-access.ts         restaurant access rules and data loading
   billing.ts                 taxes, bill totals, invoice numbers, UPI links
-  pricing.ts                 plans, prices and plan features
+  pricing.ts                 plans, add-ons, services, prices and plan features
   plans.ts                   plan activation (manual and online)
   razorpay.ts                Razorpay orders and signature checks
   images.ts                  uploaded image validation and serving
@@ -122,7 +122,7 @@ Database migrations in `migrations/` are applied automatically on each deploy.
 
 ### Online plan payments with Razorpay (optional)
 
-Owners can pay for a plan by manual UPI (you verify and activate it in **Plan requests**) or, once connected, by Razorpay, which activates the plan automatically. Restaurant guests never pay through RestroView: they pay at the restaurant's counter.
+Owners can pay for a plan or an add-on by manual UPI (you verify and activate it in **Plan requests**) or, once connected, by Razorpay, which activates it automatically. Services such as website development are only requested online; you call the owner, agree the price and confirm it in **Plan requests**. Restaurant guests never pay through RestroView: they pay at the restaurant's counter, or to the restaurant's own UPI with the add-on.
 
 1. In the Razorpay Dashboard, open **Account & Settings → API keys** and generate a key (use Test mode first).
 2. Save the keys as Worker secrets:
@@ -166,5 +166,6 @@ Put the new public key in `wrangler.jsonc` and deploy. For local testing, put bo
 
 - Guests pay at the restaurant's counter; RestroView never takes guest payments. **Billing → Collect at the counter** lists every unpaid table (ready-to-pay first) with a one-tap **Mark paid** for the owner or a manager.
 - Every phone that scans a table QR has its own visit and bill, so a new guest never lands in someone else's unpaid order. After paying, a new order on the same phone starts a new visit.
+- **Plans, add-ons and services.** The plans give counter payment only; visit stamps are in Premium. **UPI & QR payments** (guests pay the restaurant's UPI ID or scanner from their bill, staff confirm) is sold only as an add-on, and **Website development** (website, branding, SEO) is a one-time service. Both are shown on `/pricing` and edited in **Super Admin → Plans & pricing**. On `/pricing` an owner sees **Upgrade to** on bigger plans and **Switch to** on smaller ones.
 - Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
 - Forgotten passwords: **Forgot password?** on the login page sends a request to whoever manages the account. Staff requests appear on the owner's **Staff** page (the owner gives a new temporary password). Owner requests appear in **Super Admin → Password resets**, where the admin creates a one-time reset link (valid 24 hours) and sends it by WhatsApp. Anyone can change their own password from the key icon next to their name in the dashboard.

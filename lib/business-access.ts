@@ -1,7 +1,7 @@
 import { db, type User } from "./auth";
 import { parsePricing, planFeatures } from "./pricing";
 import {
-  ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
+  ADDON_ONLY, ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
   type Bill, type FeatureKey, type Features, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop,
 } from "./model";
 
@@ -59,10 +59,10 @@ export const withAddons = (f: Features, addons: FeatureKey[]): Features => ({ ..
 export const canOpen = (r: ShopRow, role: string) =>
   role === "Owner" ? canSetUp(r) : isActive(r) && featuresOf(r).staff;
 
-/** Keeps only known feature keys, as booleans. */
+/** Keeps only known feature keys, as booleans. Add-on-only modules are never given by default. */
 export const sanitizeFeatures = (v: unknown): Features => {
   const input = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, input[k] !== false])) as Features;
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, !ADDON_ONLY.includes(k) && input[k] !== false])) as Features;
 };
 
 /** Features given to newly registered restaurants, as stored JSON. */

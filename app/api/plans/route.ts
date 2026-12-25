@@ -1,8 +1,8 @@
 import { clean, db, getUser, json, sameOrigin, type User } from "@/lib/auth";
-import { loadPricing, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
-import { uid } from "@/lib/model";
+import { featuresOf, loadPricing, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
+import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey } from "@/lib/model";
 import { activateRequest } from "@/lib/plans";
-import { priceFor, type PlanRequest, type Pricing } from "@/lib/pricing";
+import { priceFor, type PlanRequest, type Pricing, type RequestKind } from "@/lib/pricing";
 import { createOrder, razorpayKeys, validPaymentSignature } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
@@ -10,15 +10,22 @@ export const dynamic = "force-dynamic";
 /** Restaurants the signed-in user owns, with their plan and latest requests. */
 async function ownerState(userId: string) {
   const [shops, requests] = await db().batch([
-    db().prepare("SELECT id, settings, plan, access_status, expiry_at FROM shops WHERE owner_id = ? AND access_status <> 'removed' ORDER BY created_at"),
+    db().prepare("SELECT id, settings, plan, access_status, expiry_at, features, addons FROM shops WHERE owner_id = ? AND access_status <> 'removed' ORDER BY created_at"),
     db().prepare(
       `SELECT r.* FROM plan_requests r JOIN shops s ON s.id = r.shop
        WHERE s.owner_id = ? AND r.status <> 'checkout' ORDER BY r.created_at DESC LIMIT 20`,
     ),
   ].map((s) => s.bind(userId)));
   return {
-    shops: (shops.results as (Pick<ShopRow, "id" | "settings" | "access_status" | "expiry_at"> & { plan: string })[])
-      .map((r) => ({ id: r.id, name: parseSettings(r.settings).name, plan: r.plan, status: stateOf(r), expiryAt: r.expiry_at })),
+    shops: (shops.results as (Pick<ShopRow, "id" | "settings" | "access_status" | "expiry_at" | "features" | "addons"> & { plan: string })[])
+      .map((r) => {
+        const f = featuresOf(r);
+        return {
+          id: r.id, name: parseSettings(r.settings).name, plan: r.plan, status: stateOf(r), expiryAt: r.expiry_at,
+          /** Modules this restaurant has now (plan + add-ons), and the add-ons bought separately. */
+          features: FEATURE_KEYS.filter((k) => f[k]), addons: parseAddons(r.addons),
+        };
+      }),
     requests: requests.results as PlanRequest[],
   };
 }
@@ -35,6 +42,7 @@ export async function GET() {
       published: pricing.published,
       plans: pricing.published ? pricing.plans.filter((p) => p.active) : [],
       addons: pricing.published ? pricing.addons : {},
+      services: pricing.published ? pricing.services.filter((s) => s.active) : [],
       payment: pricing.published && owner
         ? { upi: pricing.payment.upi, name: pricing.payment.name, note: pricing.payment.note, qr: await platformQrUrl(), online: !!onlineKeys(pricing) }
         : null,
@@ -45,23 +53,52 @@ export async function GET() {
   }
 }
 
-/** Starts a Razorpay checkout. The plan activates once the payment is verified (confirm or webhook). */
-async function checkout(pricing: Pricing, user: User, shopId: string, request: Omit<PlanRequest, "id" | "status" | "created_at">) {
+type NewRequest = Omit<PlanRequest, "id" | "status" | "created_at" | "method"> & { kind: RequestKind };
+const label = (r: NewRequest) => (r.kind === "addon" ? `${r.plan_name} add-on · monthly` : `${r.plan_name} plan · ${r.cycle}`);
+
+/** Starts a Razorpay checkout. The plan or add-on activates once the payment is verified (confirm or webhook). */
+async function checkout(pricing: Pricing, user: User, shopId: string, request: NewRequest) {
   const keys = onlineKeys(pricing);
   if (!keys) return json({ error: "Online payment is not available. Please pay by UPI." }, 409);
-  if (request.amount < 100) return json({ error: "This plan cannot be paid online." }, 400);
+  if (request.kind === "service") return json({ error: "Our team confirms the price of a service with you first." }, 400);
+  if (request.amount < 100) return json({ error: "This cannot be paid online." }, 400);
   const id = uid();
   const order = await createOrder(keys, request.amount, id, { request: id, shop: shopId, plan: request.plan_name });
   await db().prepare(
-    `INSERT INTO plan_requests (id, shop, plan_id, plan_name, cycle, amount, features, status, method, gateway_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'checkout', 'razorpay', ?, ?)`,
-  ).bind(id, shopId, request.plan_id, request.plan_name, request.cycle, request.amount, request.features, order.id, Date.now()).run();
+    `INSERT INTO plan_requests (id, shop, kind, plan_id, plan_name, cycle, amount, features, status, method, gateway_order, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'checkout', 'razorpay', ?, ?)`,
+  ).bind(id, shopId, request.kind, request.plan_id, request.plan_name, request.cycle, request.amount, request.features, order.id, Date.now()).run();
   return json({
     checkout: {
       key: keys.keyId, order: order.id, amount: order.amount, currency: order.currency, name: pricing.payment.name,
-      description: `${request.plan_name} plan · ${request.cycle}`, prefill: { name: user.name, email: user.email, contact: user.phone },
+      description: label(request), prefill: { name: user.name, email: user.email, contact: user.phone },
     },
   });
+}
+
+/** What the owner chose: a plan, an add-on module or a service, priced from today's pricing. */
+async function chosen(pricing: Pricing, p: Record<string, unknown>, shopId: string): Promise<NewRequest | string> {
+  const base = { shop: shopId, reference: clean(p.reference, 80), note: "", resolved_at: 0 };
+  if (p.kind === "addon") {
+    const key = clean(p.plan, 24) as FeatureKey;
+    const price = FEATURE_KEYS.includes(key) ? pricing.addons[key] ?? 0 : 0;
+    if (!price) return "This add-on is not sold separately.";
+    const shop = await db().prepare("SELECT features, addons FROM shops WHERE id = ?").bind(shopId).first<Pick<ShopRow, "features" | "addons">>();
+    if (shop && featuresOf(shop)[key]) return `${FEATURE_INFO[key].name} is already switched on for this restaurant.`;
+    const req = FEATURE_INFO[key].requires;
+    if (shop && req && !featuresOf(shop)[req]) return `${FEATURE_INFO[key].name} needs ${FEATURE_INFO[req].name}. Choose a plan that includes it first.`;
+    return { ...base, kind: "addon", plan_id: key, plan_name: FEATURE_INFO[key].name, cycle: "monthly", amount: Math.round(price * 100), features: JSON.stringify([key]) };
+  }
+  if (p.kind === "service") {
+    const s = pricing.services.find((x) => x.active && x.id === clean(p.plan, 24));
+    if (!s) return "This service is no longer offered.";
+    return { ...base, kind: "service", plan_id: s.id, plan_name: s.name, cycle: "monthly", amount: Math.round(s.price * 100), features: "[]" };
+  }
+  const plan = pricing.plans.find((x) => x.active && x.id === clean(p.plan, 24));
+  if (!plan) return "This plan is no longer available.";
+  const cycle = p.cycle === "yearly" ? "yearly" : "monthly";
+  if (cycle === "yearly" && !plan.yearly) return "Yearly billing is not offered for this plan.";
+  return { ...base, kind: "plan", plan_id: plan.id, plan_name: plan.name, cycle, amount: Math.round(priceFor(plan, cycle) * 100), features: JSON.stringify(plan.features) };
 }
 
 /** Verifies the payment Razorpay Checkout reports back, then activates the plan. */
@@ -79,7 +116,7 @@ async function confirm(p: Record<string, unknown>, shopId: string) {
   return null;
 }
 
-/** Owner buys a plan: manual UPI request (the Super Admin verifies) or Razorpay checkout (automatic). */
+/** Owner buys a plan, an add-on or a service: manual UPI request (the Super Admin verifies) or Razorpay checkout (automatic). */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ error: "Invalid request origin." }, 403);
   const user = await getUser();
@@ -101,25 +138,22 @@ export async function POST(req: Request) {
 
     const pricing = await loadPricing();
     if (!pricing.published) return json({ error: "Plans are not available yet." }, 409);
-    const plan = pricing.plans.find((x) => x.active && x.id === clean(p.plan, 24));
-    if (!plan) return json({ error: "This plan is no longer available." }, 404);
-    const cycle = p.cycle === "yearly" ? "yearly" : "monthly";
-    if (cycle === "yearly" && !plan.yearly) return json({ error: "Yearly billing is not offered for this plan." }, 400);
-    const request = {
-      shop: shopId, plan_id: plan.id, plan_name: plan.name, cycle, amount: Math.round(priceFor(plan, cycle) * 100),
-      features: JSON.stringify(plan.features), reference: clean(p.reference, 80), note: "", resolved_at: 0,
-    } as const;
+    const request = await chosen(pricing, p, shopId);
+    if (typeof request === "string") return json({ error: request }, 400);
 
-    if (p.action === "checkout") return await checkout(pricing, user, shopId, { ...request, method: "razorpay" });
+    if (p.action === "checkout") return await checkout(pricing, user, shopId, request);
 
     const now = Date.now();
-    // One open request per restaurant: a new choice replaces the previous one.
+    // One open plan request per restaurant (a new choice replaces it); add-ons and services are one per item.
+    const replaces = request.kind === "plan"
+      ? db().prepare("UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND kind = 'plan' AND status = 'pending'").bind(now, shopId)
+      : db().prepare("UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND kind = ? AND plan_id = ? AND status = 'pending'").bind(now, shopId, request.kind, request.plan_id);
     await db().batch([
-      db().prepare("UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND status = 'pending'").bind(now, shopId),
+      replaces,
       db().prepare(
-        `INSERT INTO plan_requests (id, shop, plan_id, plan_name, cycle, amount, features, reference, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(uid(), shopId, request.plan_id, request.plan_name, cycle, request.amount, request.features, request.reference, now),
+        `INSERT INTO plan_requests (id, shop, kind, plan_id, plan_name, cycle, amount, features, reference, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(uid(), shopId, request.kind, request.plan_id, request.plan_name, request.cycle, request.amount, request.features, request.reference, now),
     ]);
     return json(await ownerState(user.id), 201);
   } catch {

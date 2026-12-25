@@ -2,7 +2,7 @@ import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "@/lib/auth";
 import {
-  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings,
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
@@ -87,9 +87,11 @@ async function publicView(row: ShopRow, s: Settings, table: Table, session: stri
   const f = featuresOf(row);
   return {
     session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
-    address: s.address, phone: s.phone, taxes: taxConfigOf(s), // guests pay at the counter: no UPI or QR here
+    address: s.address, phone: s.phone, taxes: taxConfigOf(s),
+    // Guests pay at the counter. With the UPI & QR payments add-on they may also pay the restaurant's UPI directly.
+    upi: f.upi ? s.upi : "", payQr: f.upi ? payQrUrl(row) : "",
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
-    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty }, preview,
+    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty, upi: f.upi && !!(s.upi || row.has_pay_qr) }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
   };
 }
@@ -109,6 +111,7 @@ async function customerAction(p: Record<string, unknown>) {
   const f = featuresOf(row);
   if (p.action === "order") need(f.ordering, "Ordering");
   else if (p.action === "bill" || p.action === "rate") need(f.billing, "Billing");
+  else if (p.action === "payment") need(f.upi, "UPI & QR payments");
   else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
 
   switch (p.action) {
@@ -135,6 +138,20 @@ async function customerAction(p: Record<string, unknown>) {
         if (made.made && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill generated · " + table.name, body: rupees(made.total) + " · collect at the counter", tag: "bill-" + made.id, url: "/dashboard" });
       }
       break;
+    case "payment": {
+      // UPI & QR payments add-on: the guest paid the restaurant's UPI and says so. The owner or a
+      // manager checks their UPI app and confirms; until then the bill waits in Verification.
+      if (bill?.status === "Paid") fail("This bill is already paid.");
+      if (!orders.length) fail("Place an order first.");
+      if (orders.some((o) => o.status !== "Served")) fail("Please pay once all your food is served.");
+      let id = bill?.id ?? "", amount = bill?.amount ?? 0;
+      if (!bill) { const made = await createBill(row, settings, table, session, orders, now); id = made.id; amount = made.total; }
+      const claimed = await db().prepare("UPDATE bills SET status = 'Verification', method = 'UPI' WHERE shop = ? AND table_id = ? AND session = ? AND status = 'Requested' RETURNING id, amount")
+        .bind(row.id, table.id, session).first<{ id: string; amount: number }>();
+      if (claimed) { id = claimed.id; amount = claimed.amount; }
+      if (claimed && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "UPI payment to check · " + table.name, body: `${rupees(amount)} · confirm it in your UPI app, then mark paid.`, tag: "bill-" + id, url: "/dashboard" });
+      break;
+    }
     case "rate": {
       // Every paid bill gets one rating; the guest must give it before collecting a stamp.
       if (!bill || bill.status !== "Paid") fail("You can rate your visit once the bill is paid.");
@@ -227,11 +244,11 @@ async function staffAction(p: Record<string, unknown>, user: User) {
     if (!orders.length) fail("Nothing to collect for this visit.");
     if (bills[0]?.status === "Paid") fail("This bill is already paid.");
     if (!bills[0]) await createBill(row, settings, table, session, orders, Date.now());
-    const paid = await db().prepare("UPDATE bills SET status = 'Paid', method = 'Counter', paid_at = ? WHERE shop = ? AND table_id = ? AND session = ? AND status <> 'Paid' RETURNING id, amount")
-      .bind(Date.now(), row.id, table.id, session).first<{ id: string; amount: number }>();
+    const paid = await db().prepare("UPDATE bills SET status = 'Paid', method = CASE WHEN status = 'Verification' AND method <> '' THEN method ELSE 'Counter' END, paid_at = ? WHERE shop = ? AND table_id = ? AND session = ? AND status <> 'Paid' RETURNING id, amount, method")
+      .bind(Date.now(), row.id, table.id, session).first<{ id: string; amount: number; method: string }>();
     if (paid) {
       pushGuests(row.id, session, { title: "Payment received · " + settings.name, body: "Thank you for dining with us.", tag: "bill-" + paid.id, url: guestUrl(table.token) });
-      pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + table.name, body: `${rupees(paid.amount)} at the counter.`, tag: "bill-" + paid.id, url: "/dashboard" }, user.id);
+      pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + table.name, body: `${rupees(paid.amount)} ${paid.method === "UPI" ? "by UPI" : "at the counter"}.`, tag: "bill-" + paid.id, url: "/dashboard" }, user.id);
     }
     extra = { notice: paid ? `${table.name} · ${rupees(paid.amount)} received` : "Already paid" };
   } else if (p.action === "confirm") {
@@ -265,7 +282,11 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         s.ownerName = clean(p.ownerName);
         s.address = clean(p.address, 200);
         s.phone = clean(p.phone, 20);
-        if (features.billing) s.upi = clean(p.upi, 100);
+        if (features.upi) {
+          const upi = clean(p.upi, 100);
+          if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) fail("Enter a valid UPI ID, like yourshop@okaxis.");
+          s.upi = upi;
+        }
         if (features.loyalty) {
           s.rewardVisits = Math.floor(num(p.rewardVisits, 1, 50, 10));
           s.rewardDiscount = num(p.rewardDiscount, 0, 100, 20);
@@ -282,8 +303,8 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       });
 
     case "paymentQr": {
-      // The restaurant's own UPI scanner. Guests pay the restaurant directly; RestroView never handles it.
-      need(features.billing, "Billing");
+      // The restaurant's own UPI scanner (UPI & QR payments add-on). Guests pay the restaurant directly; RestroView never handles it.
+      need(features.upi, "UPI & QR payments");
       if (!canSetUp(row)) fail(UNAVAILABLE);
       const qr = typeof p.qr === "string" ? p.qr : "";
       if (qr && !isValidImage(qr)) fail("Scanner must be a PNG, JPG or WebP under 180 KB.");
