@@ -1,6 +1,6 @@
-import { Menu } from "lucide-react";
 import { BrandIcon } from "@/components/brand/brand-mark";
 import SignOutButton from "./sign-out";
+import MobileNav from "./mobile-nav";
 
 export function Brand() {
   return <a href="/" className="landing-brand" aria-label="RestroView home"><BrandIcon size={43} className="landing-logo" /><b>Restro<span>View</span></b></a>;
@@ -17,7 +17,7 @@ export function MarketingHeader({ signedIn = false, superAdmin = false, current 
         {signedIn
           ? <a href={superAdmin ? "/admin" : "/dashboard"} className="landing-primary business-dashboard-link">{superAdmin ? "Super Admin" : "Dashboard"}</a>
           : <><a href="/login" className="landing-login" aria-current={current === "login" ? "page" : undefined}>Log in</a><a href="/signup" className="landing-primary" aria-current={current === "signup" ? "page" : undefined}>Sign up</a></>}
-        <details className="mobile-nav"><summary aria-label="Open navigation"><Menu size={22} /></summary><nav aria-label="Mobile navigation">{links.map(([label, href]) => <a key={label} href={href}>{label}</a>)}</nav></details>
+        <MobileNav signedIn={signedIn} superAdmin={superAdmin} current={current} />
       </div>
     </div></header>
   );
