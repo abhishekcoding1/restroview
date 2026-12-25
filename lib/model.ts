@@ -36,7 +36,7 @@ export type Features = Record<FeatureKey, boolean>;
 
 export const FEATURE_INFO: Record<FeatureKey, { name: string; description: string; requires?: FeatureKey }> = {
   ordering: { name: "QR table ordering", description: "Guests order from their phone and the kitchen sees orders live. When off, the QR menu is view-only." },
-  billing: { name: "Billing & UPI payments", description: "Guests request the bill and pay to the restaurant's UPI ID; staff confirm payments.", requires: "ordering" },
+  billing: { name: "Billing & counter payments", description: "Bills with taxes. Guests are asked to pay at the counter; the owner or a manager marks them paid.", requires: "ordering" },
   loyalty: { name: "Visit rewards", description: "Guests collect a stamp on every paid visit and unlock a discount.", requires: "billing" },
   staff: { name: "Staff accounts", description: "The owner can create logins for kitchen, waiters, cashiers and managers." },
   branding: { name: "Custom branding", description: "The restaurant's own logo and theme colour on the guest menu and QR codes." },
@@ -161,7 +161,7 @@ export const startOfMonthIST = (now = Date.now()) => {
 export const GUEST_ALERTS: Record<string, [string, string]> = {
   Preparing: ["Order accepted", "The kitchen is preparing order #."],
   Ready: ["Your order is ready", "Order # is ready and on its way to your table."],
-  Served: ["Order served", "Enjoy your meal!"],
+  Served: ["Order served", "Enjoy your meal! Please pay at the counter when you are done."],
 };
 /** Who is alerted about bills, and about food ready to take to the table. */
 export const BILL_ALERT_ROLES = ["Owner", "Manager", "Cashier"] as const;

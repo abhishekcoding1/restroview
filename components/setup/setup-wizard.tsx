@@ -174,7 +174,7 @@ export default function SetupWizard({ name, email, phone }: { name: string; emai
               <div className="setup-next">
                 <h3>What happens next</h3>
                 <ol>
-                  <li><b>Your dashboard opens right away</b><span>Add your menu, staff and UPI details.</span></li>
+                  <li><b>Your dashboard opens right away</b><span>Add your menu, tables and staff.</span></li>
                   <li><b>Print your table QR codes</b><span>Download them from Tables &amp; QR codes.</span></li>
                   <li><b>RestroView approves your restaurant</b><span>Then guests can scan and order. <ShieldCheck size={13} /></span></li>
                 </ol>

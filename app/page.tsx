@@ -28,7 +28,7 @@ function Scene(){return <HeroStage><div className="lx-scene">
 const steps=[
  {art:ScanArt,title:"Scan the table QR",description:"Diners open your branded menu on their own phone, without downloading an app."},
  {art:KitchenArt,title:"Order straight to your team",description:"Your kitchen receives orders with the table number and can update every order's status."},
- {art:BillArt,title:"Bill, pay and reward",description:"Guests generate the bill once their food is served, pay your UPI and rate the visit. Paid tables free up on their own."},
+ {art:BillArt,title:"Bill, pay and reward",description:"Once the food is served, guests are asked to pay at your counter. Mark it paid in one tap and the table frees up."},
 ];
 
 export default async function Landing({searchParams}:{searchParams:Promise<{t?:string}>}){
@@ -60,7 +60,7 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
     <article className="lx-tile lx-tile-stamps"><span className="lx-ico"><Gift size={22}/></span><div><h3>Visit stamps</h3><p>Reward returning guests with configurable stamp goals and discounts.</p></div><div className="lx-stampline" aria-hidden="true"><i className="on"/><i className="on"/><i className="on"/><i/><i/></div></article>
     <article className="lx-tile lx-tile-multi"><span className="lx-ico"><Store size={22}/></span><div><h3>Multiple restaurants</h3><p>Manage independent restaurant workspaces with separate records and branding.</p></div><div className="lx-shops" aria-hidden="true"><i/><i/><i/></div></article>
    </div>
-   <p className="lx-note"><ShieldCheck size={17}/> Guests pay straight to your UPI ID. No gateway and no transaction fees.</p></div></section>
+   <p className="lx-note"><ShieldCheck size={17}/> Guests pay at your counter, as always. RestroView never handles their money, so no gateway and no fees.</p></div></section>
 
   <section id="your-brand" className="lx-section"><div className="landing-wrap lx-brand-grid"><div className="lx-brand-stage" aria-hidden="true"><div className="lx-plate lx-plate-back"/><div className="lx-plate lx-plate-mid"/><div className="brand-preview-card lx-brand-card"><div className="brand-preview-header"><span><Utensils size={26}/></span><div><b>Your restaurant</b><small>Custom customer menu</small></div></div><div className="brand-options"><div><span className="option-icon"><Store size={22}/></span><div><strong>Identity</strong><small>Restaurant name & logo</small></div><CircleCheck size={19}/></div><div><span className="option-icon"><Settings size={22}/></span><div><strong>Theme</strong><small>Choose your brand colour</small></div><div className="brand-swatches"><i/><i/><i/></div></div><div><span className="option-icon"><ScanLine size={22}/></span><div><strong>Table QR</strong><small>One link per table</small></div><CircleCheck size={19}/></div></div></div></div>
    <div className="lx-brand-copy"><h2>Your restaurant.<br/>Your identity.</h2><p>Set up your own restaurant workspace with your name, logo and brand colour. Manage your tables and team independently, all under one RestroView account.</p><a href={destination} className="lx-btn-navy">{user?"Manage your workspace":"Set up your workspace"}<ArrowRight size={18}/></a></div></div></section>

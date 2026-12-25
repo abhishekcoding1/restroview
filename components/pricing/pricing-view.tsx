@@ -220,7 +220,7 @@ export default function PricingView({ published, plans, addons, viewer }: {
 
       <section className="landing-wrap pricing-faq">
         <h2>Questions</h2>
-        <details><summary>Does RestroView take a share of my restaurant&apos;s bills?</summary><p>No. Guests pay your own UPI directly. Your plan price is the only thing you pay RestroView.</p></details>
+        <details><summary>Does RestroView take a share of my restaurant&apos;s bills?</summary><p>No. Guests pay at your counter, as they always have. Your plan price is the only thing you pay RestroView.</p></details>
         <details><summary>Can I change my plan later?</summary><p>Yes. Choose another plan on this page; once it&apos;s activated, your modules update to match the new plan.</p></details>
         <details><summary>What happens when my plan period ends?</summary><p>Renew before the end date to keep your dashboard and guest ordering running. Your menu, tables and records are kept.</p></details>
         <details><summary>What does yearly billing mean?</summary><p>You pay for 12 months at once, usually at a lower price than paying monthly.</p></details>

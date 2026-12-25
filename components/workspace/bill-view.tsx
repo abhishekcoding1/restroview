@@ -199,7 +199,7 @@ export function TaxSettings({ value, onChange, onSave, busy, error }: {
             {gst.on && gst.gstin && <p className="tx-preview-gstin">GSTIN {gst.gstin}</p>}
             <BillSummary b={sample} compact />
           </div>
-          <p className="tx-preview-note">Guests pay this amount directly to your UPI. RestroView never handles the money.</p>
+          <p className="tx-preview-note">Guests pay this amount at your counter. RestroView never handles the money.</p>
         </aside>
       </div>
 

@@ -2,11 +2,11 @@ import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "@/lib/auth";
 import {
-  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings,
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Settings, type Table } from "@/lib/model";
+import { BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Order, type Settings, type Table } from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 import { pushGuests, pushStaff } from "@/lib/push";
 
@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 
 class UserError extends Error {}
 const fail = (message: string): never => { throw new UserError(message); };
-const FRESH_AFTER = 3 * 60 * 60 * 1000; // a phone that paid this long ago starts a new visit when it scans again
+const FRESH_AFTER = 3 * 60 * 60 * 1000; // a phone that paid this long ago starts a new visit
+const ABANDONED_AFTER = 12 * 60 * 60 * 1000; // an unpaid visit this old is left for staff; the phone starts over
 const UNAVAILABLE = "This restaurant is currently unavailable. Please contact RestroView.";
 
 /** Rejects actions for features the Super Admin has turned off for this restaurant. */
@@ -45,14 +46,19 @@ async function lookup(token: string) {
 }
 
 /**
- * Each phone has its own visit (and bill), so a new guest never lands in someone else's
- * unpaid order. A phone coming back long after paying starts a fresh visit.
+ * Each phone has its own visit (and bill), so a new guest never sees someone else's order.
+ * A visit is shown only while it is going on: once it is paid and rated, the next scan
+ * (`fresh`) starts a clean visit, so nobody sees an old bill, not even the same guest.
  */
-async function resolveSession(shop: string, table: Table, session: string) {
-  const paid = await db()
-    .prepare("SELECT paid_at FROM bills WHERE shop = ? AND table_id = ? AND session = ? AND status = 'Paid'")
-    .bind(shop, table.id, session).first<{ paid_at: number }>();
-  return paid && paid.paid_at < Date.now() - FRESH_AFTER ? uid() + uid().slice(0, 12) : session;
+async function resolveSession(shop: string, table: Table, session: string, fresh = false) {
+  const v = await db().prepare(
+    `SELECT b.status, b.paid_at, r.stars, (SELECT MAX(created_at) FROM orders WHERE shop = ?1 AND table_id = ?2 AND session = ?3) AS last_order
+     FROM (SELECT 1) LEFT JOIN bills b ON b.shop = ?1 AND b.table_id = ?2 AND b.session = ?3 LEFT JOIN ratings r ON r.bill = b.id`,
+  ).bind(shop, table.id, session).first<{ status: string | null; paid_at: number | null; stars: number | null; last_order: number | null }>();
+  const now = Date.now();
+  const done = v?.status === "Paid" && ((fresh && !!v.stars) || (v.paid_at ?? 0) < now - FRESH_AFTER);
+  const abandoned = v?.status !== "Paid" && !!v?.last_order && v.last_order < now - ABANDONED_AFTER;
+  return done || abandoned ? uid() + uid().slice(0, 12) : session;
 }
 
 async function visit(shop: string, table: Table, session: string) {
@@ -63,11 +69,25 @@ async function visit(shop: string, table: Table, session: string) {
   return { orders: (orders.results as Parameters<typeof toOrder>[0][]).map(toOrder), bills: (bills.results as Parameters<typeof toBill>[0][]).map(toBill) };
 }
 
+/** Issues the visit's bill (once). Invoice numbers run 1, 2, 3… per restaurant; MAX()+1 in one statement keeps them unique. */
+async function createBill(row: ShopRow, settings: Settings, table: Table, session: string, orders: Order[], now: number) {
+  const taxes = taxConfigOf(settings);
+  const breakdown = computeBill(taxes, itemsTotal(orders));
+  const id = uid();
+  const made = await db().prepare(
+    `INSERT INTO bills (id, shop, table_id, session, amount, breakdown, invoice_no, invoice, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, COALESCE(MAX(invoice_no), 0) + 1, ?7 || printf('%04d', COALESCE(MAX(invoice_no), 0) + 1), ?8
+     FROM bills WHERE shop = ?2
+     ON CONFLICT DO NOTHING`,
+  ).bind(id, row.id, table.id, session, breakdown.total, JSON.stringify(breakdown), taxes.invoicePrefix || "INV-", now).run();
+  return { id, total: breakdown.total, made: made.meta.changes > 0 };
+}
+
 async function publicView(row: ShopRow, s: Settings, table: Table, session: string, preview: boolean) {
   const f = featuresOf(row);
   return {
     session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
-    address: s.address, phone: s.phone, upi: f.billing ? s.upi : "", payQr: f.billing ? payQrUrl(row) : "", taxes: taxConfigOf(s),
+    address: s.address, phone: s.phone, taxes: taxConfigOf(s), // guests pay at the counter: no UPI or QR here
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
     features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
@@ -88,7 +108,7 @@ async function customerAction(p: Record<string, unknown>) {
   const now = Date.now();
   const f = featuresOf(row);
   if (p.action === "order") need(f.ordering, "Ordering");
-  else if (p.action === "bill" || p.action === "payment" || p.action === "rate") need(f.billing, "Billing");
+  else if (p.action === "bill" || p.action === "rate") need(f.billing, "Billing");
   else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
 
   switch (p.action) {
@@ -111,26 +131,8 @@ async function customerAction(p: Record<string, unknown>) {
     case "bill":
       if (!bill) {
         if (!orders.length) fail("Place an order before requesting the bill.");
-        const taxes = taxConfigOf(settings);
-        const breakdown = computeBill(taxes, itemsTotal(orders));
-        // Invoice numbers run 1, 2, 3… per restaurant; MAX()+1 in the same statement keeps them unique.
-        const billId = uid();
-        const made = await db().prepare(
-          `INSERT INTO bills (id, shop, table_id, session, amount, breakdown, invoice_no, invoice, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, COALESCE(MAX(invoice_no), 0) + 1, ?7 || printf('%04d', COALESCE(MAX(invoice_no), 0) + 1), ?8
-           FROM bills WHERE shop = ?2
-           ON CONFLICT DO NOTHING`,
-        ).bind(billId, row.id, table.id, session, breakdown.total, JSON.stringify(breakdown), taxes.invoicePrefix || "INV-", now).run();
-        if (made.meta.changes && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill generated · " + table.name, body: rupees(breakdown.total), tag: "bill-" + billId, url: "/dashboard" });
-      }
-      break;
-    case "payment":
-      // The guest pays the restaurant's UPI directly and marks the bill paid: no approval step.
-      if (!bill || bill.status === "Paid") fail("This bill is not awaiting payment.");
-      {
-        const method = clean(p.method, 30) || "UPI";
-        const paid = await db().prepare("UPDATE bills SET status = 'Paid', method = ?, paid_at = ? WHERE id = ? AND status <> 'Paid'").bind(method, now, bill!.id).run();
-        if (paid.meta.changes && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + table.name, body: `${rupees(bill!.amount)} via ${method}.`, tag: "bill-" + bill!.id, url: "/dashboard" });
+        const made = await createBill(row, settings, table, session, orders, now);
+        if (made.made && !preview) pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill generated · " + table.name, body: rupees(made.total) + " · collect at the counter", tag: "bill-" + made.id, url: "/dashboard" });
       }
       break;
     case "rate": {
@@ -214,11 +216,29 @@ async function staffAction(p: Record<string, unknown>, user: User) {
       if (msg && t) pushGuests(row.id, changed.session, { title: msg[0] + " · " + s.name, body: msg[1].replace("#", "#" + short(id)), tag: "order-" + id, url: guestUrl(t.token) });
       if (p.status === "Ready") pushStaff(row.id, READY_ALERT_ROLES, { title: "Ready to serve · " + (t?.name ?? "Table"), body: `Order #${short(id)} is ready.`, tag: "order-" + id, url: "/dashboard" }, user.id);
     }
+  } else if (p.action === "collect") {
+    // Payment taken at the counter for a visit: issues its bill if the guest has not, then marks it paid.
+    need(features.billing, "Billing");
+    if (!canDo(role, "confirm")) fail("Only the owner or a manager can mark a bill paid.");
+    const settings = parseSettings(row.settings);
+    const table = settings.tables.find((t) => t.id === clean(p.table, 40)) ?? fail("This table no longer exists.");
+    const session = clean(p.session, 80);
+    const { orders, bills } = await visit(row.id, table, session);
+    if (!orders.length) fail("Nothing to collect for this visit.");
+    if (bills[0]?.status === "Paid") fail("This bill is already paid.");
+    if (!bills[0]) await createBill(row, settings, table, session, orders, Date.now());
+    const paid = await db().prepare("UPDATE bills SET status = 'Paid', method = 'Counter', paid_at = ? WHERE shop = ? AND table_id = ? AND session = ? AND status <> 'Paid' RETURNING id, amount")
+      .bind(Date.now(), row.id, table.id, session).first<{ id: string; amount: number }>();
+    if (paid) {
+      pushGuests(row.id, session, { title: "Payment received · " + settings.name, body: "Thank you for dining with us.", tag: "bill-" + paid.id, url: guestUrl(table.token) });
+      pushStaff(row.id, BILL_ALERT_ROLES, { title: "Bill paid · " + table.name, body: `${rupees(paid.amount)} at the counter.`, tag: "bill-" + paid.id, url: "/dashboard" }, user.id);
+    }
+    extra = { notice: paid ? `${table.name} · ${rupees(paid.amount)} received` : "Already paid" };
   } else if (p.action === "confirm") {
     need(features.billing, "Billing");
-    // Guests mark their own bill paid. This is the fallback for cash paid at the counter.
+    // Guests pay at the counter; the owner or a manager marks the bill paid here.
     if (!canDo(role, "confirm")) fail("Only the owner or a manager can mark a bill paid.");
-    const paid = await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ? WHERE id = ? AND shop = ? AND status <> 'Paid' RETURNING table_id, session, amount, method")
+    const paid = await db().prepare("UPDATE bills SET status = 'Paid', paid_at = ?, method = CASE WHEN method = '' THEN 'Counter' ELSE method END WHERE id = ? AND shop = ? AND status <> 'Paid' RETURNING table_id, session, amount, method")
       .bind(Date.now(), id, row.id).first<{ table_id: string; session: string; amount: number; method: string }>();
     if (paid) {
       const s = parseSettings(row.settings), t = s.tables.find((x) => x.id === paid.table_id);
@@ -459,7 +479,8 @@ export async function GET(req: Request) {
     const url = new URL(req.url), token = url.searchParams.get("table");
     if (token) {
       const { row, settings, table, preview } = await lookup(token);
-      return json(await publicView(row, settings, table, await resolveSession(row.id, table, clean(url.searchParams.get("session"), 80)), preview));
+      const fresh = url.searchParams.get("fresh") === "1"; // the first load after a scan
+      return json(await publicView(row, settings, table, await resolveSession(row.id, table, clean(url.searchParams.get("session"), 80), fresh), preview));
     }
     const user = await getUser();
     if (!user) return json({ error: "Please sign in to open your workspace." }, 401);

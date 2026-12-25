@@ -1,6 +1,6 @@
 # RestroView
 
-QR-code ordering for restaurants and cafés. Diners scan a table QR, order from their phone and pay to the restaurant's UPI ID; the kitchen sees orders live, paid tables free up on their own, and returning guests collect visit stamps.
+QR-code ordering for restaurants and cafés. Diners scan a table QR, order from their phone and pay at the counter; the kitchen sees orders live, paid tables free up on their own, and returning guests collect visit stamps.
 
 RestroView is multi-restaurant: owners register, the platform **Super Admin** approves them and manages subscriptions.
 
@@ -8,9 +8,9 @@ RestroView is multi-restaurant: owners register, the platform **Super Admin** ap
 
 | Who | What they can do |
 | --- | --- |
-| **Customer** (no login) | Scan table QR → browse menu (with food photos) → order → once served, **Add more** or **Generate bill** → pay via UPI and tap "I have paid" (no approval step) → rate the visit (required) → collect loyalty stamps with mobile number |
-| **Restaurant owner** | Menu with food photos, tables & printable QR codes (filter occupied / available), staff accounts, live orders, billing, sales (today / 7 days / month / all time, best sellers, payment methods, CSV export), guest ratings, loyalty, branding (logo, colour, UPI ID and UPI scanner), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
-| **Staff** | Manager: menu, tables, live orders, bills and sales; can remove served orders from the board. Kitchen: live orders, marks dishes sold out. Waiter / Cashier: live orders, tables and bills. Guests mark their own bill paid; the owner or a manager can still mark a cash bill paid |
+| **Customer** (no login) | Scan table QR → browse menu (with food photos) → order → once served, a popup asks them to **pay at the counter** (they can still **Add more**) → the owner or a manager marks it paid → the guest rates the visit (required) → collect loyalty stamps with mobile number. Payments never go through RestroView. After a finished visit, the next scan starts a clean visit, so nobody sees an earlier bill |
+| **Restaurant owner** | Menu with food photos, tables & printable QR codes (filter occupied / available), staff accounts, live orders, billing, sales (today / 7 days / month / all time, best sellers, payment methods, CSV export), guest ratings, loyalty, branding (logo, colour), taxes & charges (GST as CGST+SGST or IGST with GSTIN, inclusive or exclusive prices, service charge, extra tax or cess, round off, invoice numbering) |
+| **Staff** | Manager: menu, tables, live orders, bills and sales; can remove served orders from the board. Kitchen: live orders, marks dishes sold out. Waiter / Cashier: live orders, tables and bills. Guests pay at the counter; the owner or a manager marks the bill paid |
 | **Super Admin** | Approve / reject restaurants, set monthly fee and expiry, record payments, suspend / restore, reset owner passwords, create plans with prices (monthly/yearly) and the modules each includes, publish the `/pricing` page, activate plan requests after verifying UPI payment or take payment online with Razorpay (modules follow the plan automatically), give any restaurant a single module as an add-on outside its plan (it stays through plan changes), choose the starting plan for new sign-ups, activity log |
 
 New owners pick a logo and theme at sign-up and can set up their dashboard straight away; guests can order once the Super Admin approves the restaurant.
@@ -122,7 +122,7 @@ Database migrations in `migrations/` are applied automatically on each deploy.
 
 ### Online plan payments with Razorpay (optional)
 
-Owners can pay for a plan by manual UPI (you verify and activate it in **Plan requests**) or, once connected, by Razorpay, which activates the plan automatically. Restaurant guests never pay through Razorpay: they always pay the restaurant's own UPI.
+Owners can pay for a plan by manual UPI (you verify and activate it in **Plan requests**) or, once connected, by Razorpay, which activates the plan automatically. Restaurant guests never pay through RestroView: they pay at the restaurant's counter.
 
 1. In the Razorpay Dashboard, open **Account & Settings → API keys** and generate a key (use Test mode first).
 2. Save the keys as Worker secrets:
@@ -164,7 +164,7 @@ Put the new public key in `wrangler.jsonc` and deploy. For local testing, put bo
 
 ## Notes
 
-- Customer payments go directly to the restaurant's UPI ID or uploaded UPI scanner; guests mark the bill paid themselves. There is no payment gateway, so no transaction fees.
+- Guests pay at the restaurant's counter; RestroView never takes guest payments. **Billing → Collect at the counter** lists every unpaid table (ready-to-pay first) with a one-tap **Mark paid** for the owner or a manager.
 - Every phone that scans a table QR has its own visit and bill, so a new guest never lands in someone else's unpaid order. After paying, a new order on the same phone starts a new visit.
 - Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
 - Forgotten passwords: **Forgot password?** on the login page sends a request to whoever manages the account. Staff requests appear on the owner's **Staff** page (the owner gives a new temporary password). Owner requests appear in **Super Admin → Password resets**, where the admin creates a one-time reset link (valid 24 hours) and sends it by WhatsApp. Anyone can change their own password from the key icon next to their name in the dashboard.
