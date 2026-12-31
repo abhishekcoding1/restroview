@@ -1,3 +1,4 @@
+import "@/styles/base/fonts.css";
 import "@/styles/base/globals.css";
 import { rootMetadata } from "@/lib/seo/metadata";
 import { SITE } from "@/lib/seo/site";

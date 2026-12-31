@@ -79,7 +79,7 @@ lib/                           Logic shared by pages and APIs (no UI)
                                locations.ts (city pages), faqs.ts
 
 styles/
-  base/                        globals.css (shared by every page)
+  base/                        globals.css, fonts.css, mobile-nav.css (shared by every page)
   marketing/                   landing, landing-3d, pricing, seo-pages
   app/                         platform (dashboard), account, setup
 

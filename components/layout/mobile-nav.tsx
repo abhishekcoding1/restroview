@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BadgeIndianRupee, ChevronRight, House, LayoutGrid, LogIn, Menu, ScanLine, ShieldCheck, Store, X } from "lucide-react";
 import { BrandIcon } from "@/components/brand/brand-mark";
+import "@/styles/base/mobile-nav.css";
 
 const LINKS = [
   { label: "Home", href: "/", detail: "Back to the start", icon: House, key: "home" },
@@ -71,7 +72,7 @@ export default function MobileNav({ signedIn = false, superAdmin = false, curren
                 <a href="/login" className="mnav-login"><LogIn size={17} /> Log in</a>
               </>
             )}
-            <p className="mnav-note"><ShieldCheck size={15} /> Guests pay your UPI directly. No transaction fees.</p>
+            <p className="mnav-note"><ShieldCheck size={15} /> Guests pay you directly. No commission on your bills.</p>
           </div>
         </div>
       </dialog>
