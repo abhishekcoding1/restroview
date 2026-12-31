@@ -1,5 +1,5 @@
-import { db, json, normalizeEmail, sameOrigin, validEmail } from "@/lib/auth";
-import { pushStaff } from "@/lib/push";
+import { db, json, normalizeEmail, sameOrigin, validEmail } from "@/lib/account/auth";
+import { pushStaff } from "@/lib/notifications/push";
 
 export const dynamic = "force-dynamic";
 

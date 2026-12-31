@@ -1,6 +1,6 @@
-import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
-import { myShops, newShopAccess, summarize } from "@/lib/business-access";
-import { makeSettings, uid } from "@/lib/model";
+import { clean, db, getUser, json, sameOrigin } from "@/lib/account/auth";
+import { myShops, newShopAccess, summarize } from "@/lib/account/business-access";
+import { makeSettings, uid } from "@/lib/core/model";
 
 export const dynamic = "force-dynamic";
 

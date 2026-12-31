@@ -1,9 +1,9 @@
 import { db, type User } from "./auth";
-import { parsePricing, planFeatures, trialFeatures } from "./pricing";
+import { parsePricing, planFeatures, trialFeatures } from "../billing/pricing";
 import {
   ADDON_ONLY, ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
   type Bill, type FeatureKey, type Features, type InventoryItem, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop, type Unit,
-} from "./model";
+} from "../core/model";
 
 export type ShopRow = {
   id: string; owner_id: string; settings: string; version: number; access_status: string;

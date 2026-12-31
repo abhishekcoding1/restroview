@@ -1,5 +1,5 @@
-import { db } from "@/lib/auth";
-import { IMMUTABLE, imageResponse } from "@/lib/images";
+import { db } from "@/lib/account/auth";
+import { IMMUTABLE, imageResponse } from "@/lib/core/images";
 
 export const dynamic = "force-dynamic";
 

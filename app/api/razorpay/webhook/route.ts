@@ -1,7 +1,7 @@
-import { db, json } from "@/lib/auth";
-import { activateRequest } from "@/lib/plans";
-import type { PlanRequest } from "@/lib/pricing";
-import { razorpayKeys, validWebhookSignature } from "@/lib/razorpay";
+import { db, json } from "@/lib/account/auth";
+import { activateRequest } from "@/lib/billing/plans";
+import type { PlanRequest } from "@/lib/billing/pricing";
+import { razorpayKeys, validWebhookSignature } from "@/lib/billing/razorpay";
 
 export const dynamic = "force-dynamic";
 

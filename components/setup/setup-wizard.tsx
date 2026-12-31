@@ -6,7 +6,7 @@ import {
 import { BrandIcon, BrandLoader, Wordmark } from "@/components/brand/brand-mark";
 import { LogoPicker, ThemePicker } from "@/components/brand/brand-inputs";
 import SignOutButton from "@/components/layout/sign-out";
-import { DEFAULT_ACCENT, themeName } from "@/lib/model";
+import { DEFAULT_ACCENT, themeName } from "@/lib/core/model";
 
 const STEPS = [
   { title: "Restaurant", hint: "Name, address & contact", icon: Store },

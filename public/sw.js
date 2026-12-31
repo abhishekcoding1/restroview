@@ -17,7 +17,7 @@ self.addEventListener("push", (event) => {
       });
       if (watching) return;
       return self.registration.showNotification(msg.title || "RestroView", {
-        body: msg.body || "", tag: msg.tag || undefined, renotify: !!msg.tag, icon: "/logo-icon.png", badge: "/favicon-64.png",
+        body: msg.body || "", tag: msg.tag || undefined, renotify: !!msg.tag, icon: "/brand/logo-icon.png", badge: "/icons/favicon-64.png",
         vibrate: [220, 120, 220], data: { url },
       });
     }),

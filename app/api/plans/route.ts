@@ -1,9 +1,9 @@
-import { clean, db, getUser, json, sameOrigin, type User } from "@/lib/auth";
-import { featuresOf, loadPricing, onTrial, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
-import { FEATURE_INFO, FEATURE_KEYS, isOneTime, uid, type FeatureKey } from "@/lib/model";
-import { activateRequest } from "@/lib/plans";
-import { priceFor, type PlanRequest, type Pricing, type RequestKind } from "@/lib/pricing";
-import { createOrder, razorpayKeys, validPaymentSignature } from "@/lib/razorpay";
+import { clean, db, getUser, json, sameOrigin, type User } from "@/lib/account/auth";
+import { featuresOf, loadPricing, onTrial, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/account/business-access";
+import { FEATURE_INFO, FEATURE_KEYS, isOneTime, uid, type FeatureKey } from "@/lib/core/model";
+import { activateRequest } from "@/lib/billing/plans";
+import { priceFor, type PlanRequest, type Pricing, type RequestKind } from "@/lib/billing/pricing";
+import { createOrder, razorpayKeys, validPaymentSignature } from "@/lib/billing/razorpay";
 
 export const dynamic = "force-dynamic";
 

@@ -16,8 +16,8 @@ export const SITE = {
   locale: "en_IN",
   themeColor: "#18364a",
   background: "#f7f4ee",
-  logo: "/logo-icon.png",
-  ogImage: { url: "/og/restroview-og.png", width: 1200, height: 630, alt: "RestroView: QR menu and restaurant ordering software" },
+  logo: "/brand/logo-icon.png",
+  ogImage: { url: "/images/og/restroview-og.png", width: 1200, height: 630, alt: "RestroView: QR menu and restaurant ordering software" },
   /** Where RestroView is based. Fill in phone, email and street once they are public; Google uses them. */
   home: { city: "Batala", district: "Gurdaspur", region: "Punjab", regionCode: "IN-PB", country: "IN", postalCode: "", street: "", lat: 31.8186, lng: 75.2028 },
   phone: "",

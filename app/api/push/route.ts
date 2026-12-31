@@ -1,5 +1,5 @@
-import { clean, currentSessionId, db, getUser, json, sameOrigin } from "@/lib/auth";
-import { pushKey, readSubscription } from "@/lib/push";
+import { clean, currentSessionId, db, getUser, json, sameOrigin } from "@/lib/account/auth";
+import { pushKey, readSubscription } from "@/lib/notifications/push";
 
 export const dynamic = "force-dynamic";
 

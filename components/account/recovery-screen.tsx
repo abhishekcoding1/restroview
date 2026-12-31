@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { KeyRound, Link2, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { BrandIcon } from "@/components/brand/brand-mark";
-import { getUser, resetLinkUser } from "@/lib/auth";
-import { homePath } from "@/lib/business-access";
+import { getUser, resetLinkUser } from "@/lib/account/auth";
+import { homePath } from "@/lib/account/business-access";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import RecoveryForm from "./recovery-form";
-import "@/styles/landing.css";
-import "@/styles/account.css";
+import "@/styles/marketing/landing.css";
+import "@/styles/app/account.css";
 
 const steps = [
   { icon: Mail, title: "Tell us your login email", text: "The one you sign in to RestroView with." },

@@ -1,4 +1,4 @@
-export const LOGO_SRC = "/logo-icon.png";
+export const LOGO_SRC = "/brand/logo-icon.png";
 
 /** The RestroView app icon (3D tile). */
 export function BrandIcon({ size = 40, className = "" }: { size?: number; className?: string }) {

@@ -3,8 +3,8 @@
 // Turned on by the Worker variable VAPID_PUBLIC_KEY and the secret VAPID_PRIVATE_KEY
 // (generate them with `npm run push:keys`). Without them the in-page alerts still work.
 import { env, waitUntil } from "cloudflare:workers";
-import { db } from "./auth";
-import { SITE_URL } from "./seo/site";
+import { db } from "../account/auth";
+import { SITE_URL } from "../seo/site";
 
 export type PushMessage = { title: string; body: string; tag: string; url: string };
 type Sub = { endpoint: string; p256dh: string; auth: string };

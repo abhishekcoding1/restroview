@@ -1,7 +1,7 @@
 // Plan activation, shared by the Super Admin panel (manual UPI payments) and Razorpay checkout.
-import { db } from "./auth";
-import { dayEndIndia, loadPricing, ownFeatures, parseAddons, type ShopRow } from "./business-access";
-import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey, type Features } from "./model";
+import { db } from "../account/auth";
+import { dayEndIndia, loadPricing, ownFeatures, parseAddons, type ShopRow } from "../account/business-access";
+import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey, type Features } from "../core/model";
 import { planFeatures, type PlanRequest } from "./pricing";
 
 const DAY = 86400000;

@@ -4,8 +4,8 @@ import {Store,Clock3,ShieldCheck,Plus,House,RefreshCw,LockKeyhole,CheckCircle2} 
 import SignOutButton from "@/components/layout/sign-out";
 import {BrandIcon,BrandLoader} from "@/components/brand/brand-mark";
 import PasswordCard from "./password-card";
-import type {BusinessSummary} from "@/lib/business-access";
-import "@/styles/platform.css";
+import type {BusinessSummary} from "@/lib/account/business-access";
+import "@/styles/app/platform.css";
 const date=(v:number)=>v?new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(v):"Not set";
 const money=(v:number)=>"₹"+v.toLocaleString("en-IN",{maximumFractionDigits:2});
 const messages:Record<string,string>={Pending:"Your application is under review. You can already set up your menu, tables and branding — guests can order once it is approved.",Active:"Your restaurant is approved and ready to use.",Expired:"Your plan has ended. Choose a plan to switch your restaurant back on. Your menu, tables and records are saved.",Suspended:"Your access is paused. Contact RestroView for assistance.",Rejected:"RestroView has declined this application.",Removed:"Access was revoked. Contact RestroView if you would like to return."};

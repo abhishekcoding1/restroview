@@ -16,6 +16,16 @@ function canonicalRedirect(request: Request): Response | null {
   return Response.redirect(SITE.origin + url.pathname + url.search, request.method === "GET" || request.method === "HEAD" ? 301 : 308);
 }
 
+/** Files that moved into public/brand, public/icons and public/images, so old links and caches still load. */
+const MOVED_ASSETS: Record<string, string> = {
+  "/logo-icon.png": "/brand/logo-icon.png",
+  "/favicon-32.png": "/icons/favicon-32.png",
+  "/favicon-64.png": "/icons/favicon-64.png",
+  "/favicon.ico": "/icons/favicon-32.png",
+  "/apple-touch-icon.png": "/icons/apple-touch-icon.png",
+  "/og/restroview-og.png": "/images/og/restroview-og.png",
+};
+
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -27,6 +37,8 @@ const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext) {
     const moved = canonicalRedirect(request);
     if (moved) return moved;
+    const asset = MOVED_ASSETS[new URL(request.url).pathname];
+    if (asset) return Response.redirect(new URL(asset, request.url).toString(), 301);
     const response = await handler.fetch(request, env, ctx);
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {

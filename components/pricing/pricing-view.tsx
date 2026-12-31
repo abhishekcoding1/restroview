@@ -5,10 +5,10 @@ import {
   Phone, Puzzle, QrCode as QrIcon, Receipt, Rocket, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { pricingFaqs } from "@/lib/seo/faqs";
-import { ADDON_ONLY, CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/model";
-import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/pricing";
-import { upiLink } from "@/lib/billing";
-import { qrMatrix } from "@/lib/qr";
+import { ADDON_ONLY, CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
+import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/billing/pricing";
+import { upiLink } from "@/lib/billing/bill";
+import { qrMatrix } from "@/lib/core/qr";
 
 type Cycle = "monthly" | "yearly";
 type OwnerShop = { id: string; name: string; plan: string; status: string; expiryAt: number; trial: boolean; features: FeatureKey[]; addons: FeatureKey[] };

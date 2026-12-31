@@ -111,7 +111,7 @@ export async function alertUser(title: string, body: string, tag: string, url?: 
   // In the background the push message already shows this alert (same tag); don't show it twice.
   if (pushOn && document.visibilityState === "hidden") return;
   const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
-    body, tag, renotify: true, icon: "/logo-icon.png", badge: "/favicon-64.png", vibrate: [220, 120, 220],
+    body, tag, renotify: true, icon: "/brand/logo-icon.png", badge: "/icons/favicon-64.png", vibrate: [220, 120, 220],
     data: { url: url ?? window.location.pathname + window.location.search },
   };
   const reg = await worker();

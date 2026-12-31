@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { DEFAULT_QR_TEXT, type QrDesign, type QrStyle } from "@/lib/model";
-import { qrMatrix } from "@/lib/qr";
+import { DEFAULT_QR_TEXT, type QrDesign, type QrStyle } from "@/lib/core/model";
+import { qrMatrix } from "@/lib/core/qr";
 
 /** Card size in pixels: prints sharp at A6 and looks crisp on any screen. */
 const W = 600, H = 840;

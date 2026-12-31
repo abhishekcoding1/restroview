@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Download, IndianRupee, ReceiptText, RefreshCw, ShoppingBag, Star, TrendingUp } from "lucide-react";
-import { SALES_RANGES, type SalesRange, type SalesReport } from "@/lib/model";
+import { SALES_RANGES, type SalesRange, type SalesReport } from "@/lib/core/model";
 
 const money = (n: number) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const when = (n: number, range: SalesRange) =>

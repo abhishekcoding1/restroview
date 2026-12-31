@@ -1,4 +1,4 @@
-import { qrMatrix } from "@/lib/qr";
+import { qrMatrix } from "@/lib/core/qr";
 
 /** A real, scannable QR code drawn as one SVG path. */
 export function QrSvg({ value, className = "", color = "#0b2a43" }: { value: string; className?: string; color?: string }) {

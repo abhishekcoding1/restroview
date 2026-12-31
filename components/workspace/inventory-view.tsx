@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AlertTriangle, BookOpen, Boxes, ChefHat, Minus, PackagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { platesLeft, stockState, UNIT_KEYS, UNITS, type InventoryItem, type MenuItem, type RecipeLine, type Unit } from "@/lib/model";
+import { platesLeft, stockState, UNIT_KEYS, UNITS, type InventoryItem, type MenuItem, type RecipeLine, type Unit } from "@/lib/core/model";
 
 type Act = (action: string, data?: Record<string, unknown>, message?: string) => Promise<boolean>;
 type Draft = { id?: string; name: string; unit: Unit; stock: string; lowAt: string };

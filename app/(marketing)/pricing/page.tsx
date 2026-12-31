@@ -1,14 +1,14 @@
-import { getUser } from "@/lib/auth";
-import { loadPricing } from "@/lib/business-access";
+import { getUser } from "@/lib/account/auth";
+import { loadPricing } from "@/lib/account/business-access";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import PricingView from "@/components/pricing/pricing-view";
 import JsonLd from "@/components/seo/json-ld";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { pricingFaqs } from "@/lib/seo/faqs";
 import { breadcrumbSchema, faqSchema, graph, softwareSchema } from "@/lib/seo/schema";
-import { trialLabel } from "@/lib/pricing";
-import "@/styles/landing.css";
-import "@/styles/pricing.css";
+import { trialLabel } from "@/lib/billing/pricing";
+import "@/styles/marketing/landing.css";
+import "@/styles/marketing/pricing.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({

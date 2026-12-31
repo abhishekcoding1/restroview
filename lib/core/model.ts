@@ -1,5 +1,5 @@
 // Shared types and pure helpers, safe to import on both server and client.
-import type { BillBreakdown, TaxConfig } from "./billing";
+import type { BillBreakdown, TaxConfig } from "../billing/bill";
 
 /** `photo`: version of the uploaded food photo (served by /api/menu-image), empty when there is none. `emoji` is legacy. */
 export type MenuItem = {

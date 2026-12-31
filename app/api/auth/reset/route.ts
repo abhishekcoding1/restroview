@@ -1,5 +1,5 @@
-import { createSession, db, destroyAllSessions, hashPassword, json, resetLinkUser, sameOrigin, validPassword } from "@/lib/auth";
-import { homePath } from "@/lib/business-access";
+import { createSession, db, destroyAllSessions, hashPassword, json, resetLinkUser, sameOrigin, validPassword } from "@/lib/account/auth";
+import { homePath } from "@/lib/account/business-access";
 
 export const dynamic = "force-dynamic";
 

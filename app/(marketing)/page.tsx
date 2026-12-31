@@ -1,8 +1,8 @@
 import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck, MapPin} from "lucide-react";
-import {getUser} from "@/lib/auth";
-import {loadPricing} from "@/lib/business-access";
-import {FEATURE_INFO,type FeatureKey} from "@/lib/model";
-import {inr,trialLabel} from "@/lib/pricing";
+import {getUser} from "@/lib/account/auth";
+import {loadPricing} from "@/lib/account/business-access";
+import {FEATURE_INFO,type FeatureKey} from "@/lib/core/model";
+import {inr,trialLabel} from "@/lib/billing/pricing";
 import {BrandIcon} from "@/components/brand/brand-mark";
 import {MarketingHeader,MarketingFooter} from "@/components/layout/marketing-shell";
 import Workspace from "@/components/workspace/workspace";
@@ -14,9 +14,9 @@ import {homeFaqs} from "@/lib/seo/faqs";
 import {SITE_URL} from "@/lib/seo/site";
 import {faqSchema,graph,organizationSchema,softwareSchema,websiteSchema} from "@/lib/seo/schema";
 import type {Metadata} from "next";
-import "@/styles/landing.css";
-import "@/styles/landing-3d.css";
-import "@/styles/seo-pages.css";
+import "@/styles/marketing/landing.css";
+import "@/styles/marketing/landing-3d.css";
+import "@/styles/marketing/seo-pages.css";
 export const dynamic = "force-dynamic";
 
 /** Static on purpose so it lands in <head>. A guest's table menu (/?t=…) is kept out of search by robots.txt and an X-Robots-Tag header (worker/index.ts). */

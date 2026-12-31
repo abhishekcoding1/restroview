@@ -1,7 +1,7 @@
-import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
-import { dayEndIndia, isValidAccent, newShopAccess } from "@/lib/business-access";
-import { isValidImage } from "@/lib/images";
-import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/model";
+import { clean, db, getUser, json, sameOrigin } from "@/lib/account/auth";
+import { dayEndIndia, isValidAccent, newShopAccess } from "@/lib/account/business-access";
+import { isValidImage } from "@/lib/core/images";
+import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/core/model";
 
 export const dynamic = "force-dynamic";
 

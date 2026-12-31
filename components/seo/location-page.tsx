@@ -1,7 +1,7 @@
 import { ArrowRight, Boxes, CheckCircle2, ChevronRight, ClipboardList, Gift, MapPin, Receipt, Rocket, ScanLine, Smartphone, Users, Utensils, Printer } from "lucide-react";
-import { getUser } from "@/lib/auth";
-import { loadPricing } from "@/lib/business-access";
-import { trialLabel } from "@/lib/pricing";
+import { getUser } from "@/lib/account/auth";
+import { loadPricing } from "@/lib/account/business-access";
+import { trialLabel } from "@/lib/billing/pricing";
 import { LOCATIONS, type Location } from "@/lib/seo/locations";
 import { absoluteUrl } from "@/lib/seo/site";
 import { breadcrumbSchema, faqSchema, graph, localServiceSchema, organizationSchema } from "@/lib/seo/schema";

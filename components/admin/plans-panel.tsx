@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Gift, Globe, Plus, Puzzle, Star, Trash2, Wallet, X } from "lucide-react";
-import type { BusinessSummary } from "@/lib/business-access";
-import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/model";
-import { inr, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service, type Trial } from "@/lib/pricing";
+import type { BusinessSummary } from "@/lib/account/business-access";
+import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
+import { inr, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service, type Trial } from "@/lib/billing/pricing";
 import { ScannerPicker } from "@/components/payments/scanner";
 
 export type Gateway = { ready: boolean; webhook: boolean };

@@ -26,56 +26,77 @@ Access is enforced on the server: an expired, suspended or removed restaurant lo
 
 ## Project structure
 
+Folders in brackets, such as `(marketing)`, are route groups: they sort pages into folders without changing any URL.
+
 ```
-app/                         Routes only: pages and API endpoints
-  page.tsx                   landing page (/) and customer QR menu (/?t=token)
-  layout.tsx                 root HTML, fonts, favicons
-  login/  signup/            account pages
-  setup/                     first-time restaurant setup wizard
-  dashboard/                 restaurant owner and staff dashboard
-  business-account/          owner: application status, change password
-  pricing/                   public plans and pricing page
-  admin/                     Super Admin panel
+app/                           Routes only: pages and API endpoints
+  layout.tsx                   root HTML, favicons, default SEO tags
+  robots.ts  sitemap.ts        /robots.txt and /sitemap.xml
+  manifest.ts                  /manifest.webmanifest (installable app)
+  (marketing)/                 public pages
+    page.tsx                   landing page (/) and customer QR menu (/?t=token)
+    pricing/                   /pricing
+  (cities)/                    local SEO pages
+    restaurant-software-batala/     /restaurant-software-batala
+    restaurant-software-amritsar/   /restaurant-software-amritsar
+    restaurant-software-punjab/     /restaurant-software-punjab
+  (auth)/                      /login  /signup  /forgot  /reset
+  (restaurant)/                owner and staff pages
+    setup/                     first-time restaurant setup wizard
+    dashboard/                 orders, menu, tables, bills, staff, inventory
+    business-account/          application status, password
+  (admin)/admin/               Super Admin panel (/admin)
   api/
-    auth/*                   signup, login, logout, change password
-    setup/                   creates the owner's first restaurant
-    workspace/               dashboard and customer ordering API
-    business-account/        owner applications
-    plans/                   plan list, owner plan requests, Razorpay checkout
-    razorpay/webhook/        Razorpay payment events (activates paid plans)
-    payment-qr/              serves uploaded UPI scanners
-    admin/                   Super Admin API
-    logo/                    serves restaurant logos
+    auth/*                     signup, login, logout, password, forgot, reset
+    setup/                     creates the owner's first restaurant
+    workspace/                 dashboard and customer ordering API
+    business-account/          owner applications
+    plans/                     plans, add-ons, services, Razorpay checkout
+    razorpay/webhook/          Razorpay payment events
+    push/                      order notifications on phones
+    admin/                     Super Admin API
+    logo/ menu-image/ payment-qr/   serve uploaded images
 
-components/                  UI, grouped by area
-  account/                   login / signup screen, auth form, password card, owner account screen
-  admin/                     admin screen, plans & pricing editor, plan requests, feature access
-  brand/                     RestroView logo and loader, logo and colour inputs
-  layout/                    marketing header and footer, sign-out button
-  payments/                  UPI scanner upload and display
-  pricing/                   pricing page view
-  setup/                     setup wizard
-  workspace/                 dashboard and customer menu, bill and invoice views
+components/                    UI, grouped by area
+  account/                     login, signup, recovery, password, owner account
+  admin/                       admin screen, plans & pricing editor, feature access
+  brand/                       RestroView logo and loader, logo and colour inputs
+  landing/                     landing page art and motion
+  layout/                      marketing header, footer, mobile menu, sign-out
+  payments/                    UPI scanner upload and display
+  pricing/                     pricing page view
+  seo/                         structured data tag, city page layout
+  setup/                       setup wizard
+  workspace/                   dashboard, customer menu, bills, sales, inventory, QR cards
 
-lib/                         Logic shared by pages and APIs (no UI)
-  auth.ts                    sessions, password hashing
-  business-access.ts         restaurant access rules and data loading
-  billing.ts                 taxes, bill totals, invoice numbers, UPI links
-  pricing.ts                 plans, add-ons, services, prices and plan features
-  plans.ts                   plan activation (manual and online)
-  razorpay.ts                Razorpay orders and signature checks
-  images.ts                  uploaded image validation and serving
-  model.ts                   shared types and constants
-  qr.ts                      QR code encoder
+lib/                           Logic shared by pages and APIs (no UI)
+  account/                     auth.ts (sessions, passwords), business-access.ts (access rules)
+  billing/                     bill.ts (taxes, totals), pricing.ts (plans, add-ons),
+                               plans.ts (activation), razorpay.ts (online payments)
+  core/                        model.ts (types, features), images.ts (uploads), qr.ts (QR encoder)
+  notifications/               notify.ts (browser side), push.ts (server side)
+  seo/                         site.ts (domain, business details), metadata.ts, schema.ts,
+                               locations.ts (city pages), faqs.ts
 
-styles/                      CSS (globals, landing, account, platform, pricing, setup)
-migrations/                  D1 database schema, applied in order
-public/                      logo, favicons
-scripts/create-admin.mjs     creates the Super Admin account
-worker/index.ts              Worker entry (adds security headers)
+styles/
+  base/                        globals.css (shared by every page)
+  marketing/                   landing, landing-3d, pricing, seo-pages
+  app/                         platform (dashboard), account, setup
+
+public/                        Static files, served as they are
+  brand/                       logo-icon.png (the logo)
+  icons/                       favicons, apple-touch-icon, app icons
+  images/og/                   share preview image (WhatsApp, Facebook, X)
+  fonts/                       Inter
+  sw.js                        notification service worker (must stay at the root)
+
+migrations/                    D1 database schema, applied in order
+scripts/                       create-admin.mjs, push-keys.mjs
+docs/                          SEO.md (SEO file map, moving to your own domain)
+worker/index.ts                Worker entry: redirects, security and robots headers
 ```
 
-Imports use the `@/` alias for the project root, e.g. `import { getUser } from "@/lib/auth"`.
+Imports use the `@/` alias for the project root, e.g. `import { getUser } from "@/lib/account/auth"`.
 
 ## Run locally
 

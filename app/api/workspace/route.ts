@@ -1,17 +1,17 @@
 import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
-} from "@/lib/auth";
+} from "@/lib/account/auth";
 import {
   canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
   stateOf, toBill, toOrder, type ShopRow,
-} from "@/lib/business-access";
-import { isValidImage } from "@/lib/images";
+} from "@/lib/account/business-access";
+import { isValidImage } from "@/lib/core/images";
 import {
   BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, DEFAULT_QR_TEXT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, QR_DESIGNS, SALES_RANGES, type SalesRange,
   STAFF_ROLES, stockUsage, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
-} from "@/lib/model";
-import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
-import { pushGuests, pushStaff } from "@/lib/push";
+} from "@/lib/core/model";
+import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing/bill";
+import { pushGuests, pushStaff } from "@/lib/notifications/push";
 
 export const dynamic = "force-dynamic";
 

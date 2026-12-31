@@ -9,10 +9,10 @@
 | Structured data (Organization, SoftwareApplication, FAQ, Service, Breadcrumb) | `lib/seo/schema.ts` |
 | Batala / Amritsar / Punjab page copy and questions | `lib/seo/locations.ts` |
 | Home and pricing questions (page and structured data share them) | `lib/seo/faqs.ts` |
-| Local page layout | `components/seo/location-page.tsx`, `styles/seo-pages.css` |
-| Local page routes | `app/restaurant-software-batala`, `-amritsar`, `-punjab` |
+| Local page layout | `components/seo/location-page.tsx`, `styles/marketing/seo-pages.css` |
+| Local page routes | `app/(cities)/restaurant-software-batala`, `-amritsar`, `-punjab` |
 | robots.txt, sitemap.xml, manifest | `app/robots.ts`, `app/sitemap.ts`, `app/manifest.ts` |
-| Share image and app icons | `public/og/restroview-og.png`, `public/icons/` |
+| Share image and app icons | `public/images/og/restroview-og.png`, `public/icons/`, logo in `public/brand/` |
 | Redirect to the real domain, noindex header | `worker/index.ts` |
 
 ## Moving to your own domain (for example one bought on Hostinger)
@@ -38,4 +38,4 @@ After that, the old workers.dev address and the www twin redirect to the new dom
 
 ## Adding another city
 
-Add an entry to `LOCATIONS` in `lib/seo/locations.ts` with its own copy and questions, and copy one of the `app/restaurant-software-*` folders with the new slug. The sitemap, footer links and "also see" links pick it up on their own. Write real, different copy for each city: copy-paste city pages hurt rankings.
+Add an entry to `LOCATIONS` in `lib/seo/locations.ts` with its own copy and questions, and copy one of the `app/(cities)/restaurant-software-*` folders with the new slug. The sitemap, footer links and "also see" links pick it up on their own. Write real, different copy for each city: copy-paste city pages hurt rankings.

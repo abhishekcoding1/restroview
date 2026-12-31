@@ -2,7 +2,7 @@
 // A restaurant's features always follow its plan: assigning a plan, or editing what a plan
 // includes, switches the matching modules on and the rest off. Owners pay RestroView by UPI
 // (the Super Admin verifies and activates) or by Razorpay (activates automatically).
-import { FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey, type Features } from "./model";
+import { FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey, type Features } from "../core/model";
 
 export type Plan = {
   id: string;

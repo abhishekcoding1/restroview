@@ -1,10 +1,10 @@
-import { clean, db, destroyAllSessions, getUser, hashPassword, issueResetLink, json, sameOrigin, temporaryPassword } from "@/lib/auth";
-import { dayEndIndia, defaultFeatures, loadPricing, ownFeatures, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
-import { activateRequest, describeChange } from "@/lib/plans";
-import { planFeatures, priceFor, sanitizePricing, trialFeatures, type PlanRequest } from "@/lib/pricing";
-import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, TRIAL_PLAN, type FeatureKey } from "@/lib/model";
-import { isValidImage } from "@/lib/images";
-import { razorpayKeys } from "@/lib/razorpay";
+import { clean, db, destroyAllSessions, getUser, hashPassword, issueResetLink, json, sameOrigin, temporaryPassword } from "@/lib/account/auth";
+import { dayEndIndia, defaultFeatures, loadPricing, ownFeatures, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/account/business-access";
+import { activateRequest, describeChange } from "@/lib/billing/plans";
+import { planFeatures, priceFor, sanitizePricing, trialFeatures, type PlanRequest } from "@/lib/billing/pricing";
+import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, TRIAL_PLAN, type FeatureKey } from "@/lib/core/model";
+import { isValidImage } from "@/lib/core/images";
+import { razorpayKeys } from "@/lib/billing/razorpay";
 
 export const dynamic = "force-dynamic";
 

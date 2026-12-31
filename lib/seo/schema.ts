@@ -3,7 +3,7 @@
  * works and which questions a page answers, so results can show prices, FAQs and the logo.
  * Only facts that are visible on the page go in here.
  */
-import type { Pricing } from "@/lib/pricing";
+import type { Pricing } from "@/lib/billing/pricing";
 import type { Faq, Location } from "./locations";
 import { SITE, SITE_URL, absoluteUrl } from "./site";
 
