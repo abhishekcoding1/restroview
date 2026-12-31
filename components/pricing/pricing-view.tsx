@@ -104,6 +104,8 @@ export default function PricingView({ published, plans, addons, services, trial,
   const trialName = trialLabel(trial.days);
   const trialDaysLeft = shop?.trial ? Math.max(0, Math.ceil((shop.expiryAt - Date.now()) / 86400000)) : 0;
   /** An add-on the restaurant keeps. On the free trial everything is on, so only bought add-ons count. */
+  /** "+₹199/mo" for a monthly add-on, "₹149 once" for a one-time one. */
+  const addonPrice = (k: FeatureKey) => isOneTime(k) ? `${inr(addons[k] ?? 0)} once` : `+${inr(addons[k] ?? 0)}/mo`;
   const hasAddon = (k: FeatureKey) => (shop?.trial ? shop.addons.includes(k) : !!shop?.features.includes(k));
 
   const planItem = (p: Plan): Item => ({ kind: "plan", id: p.id, name: p.name, title: `${p.name} plan`, includes: p.features.map((k) => FEATURE_INFO[k].name), amount: priceFor(p, cycleOf(p)), cycle: cycleOf(p), period: cycleOf(p) === "yearly" ? "1 year" : "1 month" });
@@ -274,8 +276,13 @@ export default function PricingView({ published, plans, addons, services, trial,
                   return <li key={k} className={on ? "" : "off"}>{on ? <Check size={16} strokeWidth={3} /> : <Minus size={16} />}{FEATURE_INFO[k].name}</li>;
                 })}
                 {p.extras.map((x) => <li key={x} className="extra"><Sparkles size={15} />{x}</li>)}
-                {featured.map((k) => <li key={k} className="addon"><Puzzle size={15} />{FEATURE_INFO[k].name}<em>add-on</em></li>)}
               </ul>
+              {featured.length > 0 && (
+                <div className="plan-addons">
+                  <small><Puzzle size={13} /> Optional add-ons</small>
+                  <ul>{featured.map((k) => <li key={k}><span>{FEATURE_INFO[k].name}</span><em>{addonPrice(k)}</em></li>)}</ul>
+                </div>
+              )}
             </article>
           );
         })}
@@ -317,7 +324,8 @@ export default function PricingView({ published, plans, addons, services, trial,
                   const Icon = ICONS[k];
                   return (
                     <div key={k}>
-                      <span><Icon size={18} /></span><b>{FEATURE_INFO[k].name}</b><small>{inr(addons[k]!)}{isOneTime(k) ? " once" : "/month"}</small>
+                      <span className="addon-card-icon"><Icon size={18} /></span>
+                      <div className="addon-card-text"><b>{FEATURE_INFO[k].name}</b><small>{inr(addons[k]!)}{isOneTime(k) ? " once" : "/month"}</small></div>
                       {extraCta(addonItem(k), hasAddon(k))}
                     </div>
                   );
@@ -339,7 +347,7 @@ export default function PricingView({ published, plans, addons, services, trial,
             {services.map((s) => (
               <article key={s.id} className="service-card">
                 <div className="service-card-head">
-                  <span className="service-icon"><Globe size={24} /></span>
+                  <span className="service-icon">{s.id.includes("qr") ? <ScanLine size={24} /> : <Globe size={24} />}</span>
                   <div><h3>{s.name}</h3><p>{s.tagline}</p></div>
                 </div>
                 <ul>{s.includes.map((x) => <li key={x}><Check size={15} strokeWidth={3} /> {x}</li>)}</ul>
@@ -362,7 +370,7 @@ export default function PricingView({ published, plans, addons, services, trial,
               {CORE_FEATURES.map((c, i) => { const Icon = CORE_ICONS[i]; return <tr key={c.name}><td><Icon size={17} /> <b>{c.name}</b></td>{plans.map((p) => <td key={p.id}><Check className="yes" size={18} strokeWidth={3} /></td>)}</tr>; })}
               <tr><td><Store size={17} /> <b>Counter payments</b><small>Guests pay at your counter; you or a manager mark the bill paid.</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes("billing") ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>
               {PLAN_FEATURE_KEYS.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>{FEATURE_INFO[k].description}</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes(k) ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>; })}
-              {featured.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>Sold separately as an add-on.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-addon">+{inr(addons[k] ?? 0)}/mo</span></td>)}</tr>; })}
+              {featured.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>Sold separately as an add-on.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-addon">{addonPrice(k)}</span></td>)}</tr>; })}
             </tbody>
           </table>
         </div>
@@ -370,7 +378,7 @@ export default function PricingView({ published, plans, addons, services, trial,
 
       <section className="landing-wrap pricing-steps">
         <h2>How it works</h2>
-        <ol>
+        <ol style={{ ["--n" as string]: trial.enabled ? 4 : 3 }}>
           {trial.enabled && <li><span><Gift size={20} /></span><b>Start free</b><p>Sign up and use every feature free for {trialName}. No payment, no waiting for approval.</p></li>}
           <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing. Add extras like UPI &amp; QR payments or QR card designs whenever you need them.</p></li>
           {payment?.online
