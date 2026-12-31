@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Gift, Globe, Plus, Puzzle, Star, Trash2, Wallet, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
-import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey } from "@/lib/model";
+import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/model";
 import { inr, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service, type Trial } from "@/lib/pricing";
 import { ScannerPicker } from "@/components/payments/scanner";
 
@@ -139,7 +139,7 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
           <p className="muted">Shown on the pricing page; owners buy them on top of their plan. Leave 0 to hide. UPI &amp; QR payments and QR card designs are in no plan: they are sold only as add-ons.</p>
           <div className="addon-grid">
             {FEATURE_KEYS.map((k) => (
-              <label key={k} className="field"><span>{FEATURE_INFO[k].name}{ADDON_ONLY.includes(k) && <em className="addon-only">add-on only</em>} (₹/month)</span>
+              <label key={k} className="field"><span>{FEATURE_INFO[k].name}{ADDON_ONLY.includes(k) && <em className="addon-only">add-on only</em>} {isOneTime(k) ? "(₹ one-time)" : "(₹/month)"}</span>
                 <input type="number" min={0} value={draft.addons[k] ?? 0} onChange={(e) => setDraft({ ...draft, addons: { ...draft.addons, [k]: Number(e.target.value) } })} />
               </label>
             ))}
@@ -241,7 +241,7 @@ export function PlanRequests({ requests, businesses, pricing, onAct }: {
                 <article key={r.id} className="request-card">
                   <span className="feature-avatar" style={{ background: b?.logo ? "#fff" : b?.accent }}>{b?.logo ? <img src={b.logo} alt="" /> : (b?.name ?? "?").slice(0, 2).toUpperCase()}</span>
                   <div className="request-main"><b>{b?.name ?? "Restaurant"}</b><small>{b?.ownerName} · {b?.phone || b?.email}</small></div>
-                  <div className="request-plan"><span className={"plan-chip " + (r.kind ?? "plan")}>{r.kind === "service" ? <Globe size={13} /> : r.kind === "addon" ? <Puzzle size={13} /> : <Crown size={13} />} {r.plan_name}</span><small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" ? "one-time" : r.cycle === "yearly" ? "Yearly" : "Monthly"}</small></div>
+                  <div className="request-plan"><span className={"plan-chip " + (r.kind ?? "plan")}>{r.kind === "service" ? <Globe size={13} /> : r.kind === "addon" ? <Puzzle size={13} /> : <Crown size={13} />} {r.plan_name}</span><small>{KIND_LABEL[r.kind ?? "plan"]} · {r.kind === "service" || (r.kind === "addon" && isOneTime(r.plan_id)) ? "One-time" : r.cycle === "yearly" ? "Yearly" : "Monthly"}</small></div>
                   <div className="request-amount"><b>{inr(r.amount / 100)}</b><small className={r.reference?.startsWith("Paid") ? "request-paid" : ""}>{r.reference || "No payment reference"}</small></div>
                   <small className="request-time"><Clock3 size={13} /> {date(r.created_at)}</small>
                   <div className="request-actions">

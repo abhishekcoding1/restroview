@@ -94,6 +94,9 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 /** Modules that are never part of a plan: a restaurant gets them only by buying the add-on. */
 export const ADDON_ONLY: readonly FeatureKey[] = ["upi", "qrdesign"];
+/** Add-ons paid for once and kept for good (the rest are billed every month). */
+export const ONE_TIME_ADDONS: readonly FeatureKey[] = ["qrdesign"];
+export const isOneTime = (k: string) => (ONE_TIME_ADDONS as readonly string[]).includes(k);
 /** Modules added after restaurants already existed: off unless switched on (older stored choices lack them). */
 const OFF_WHEN_MISSING: readonly FeatureKey[] = ["inventory"];
 /** The plan id of a restaurant on its free trial. */
@@ -109,7 +112,7 @@ export const FEATURE_INFO: Record<FeatureKey, { name: string; description: strin
   branding: { name: "Custom branding", description: "The restaurant's own logo and theme colour on the guest menu and QR codes." },
   inventory: { name: "Inventory & recipes", description: "Keep ingredient stock, set what each dish uses, and stock goes down on its own as the kitchen cooks." },
   upi: { name: "UPI & QR payments", description: "Guests can also pay your UPI ID or scan your QR code from their bill; you or a manager confirm the payment. Sold separately as an add-on.", requires: "billing" },
-  qrdesign: { name: "QR card designs", description: "Pick a design, colour and line of text for your table QR cards and download them ready to print. Sold separately as an add-on." },
+  qrdesign: { name: "QR card designs", description: "Pick a design, colour and line of text for your table QR cards and download them ready to print. Sold separately as a one-time add-on: pay once, keep it." },
 };
 
 /** Core modules every restaurant always has. */

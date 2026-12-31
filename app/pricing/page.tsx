@@ -2,11 +2,21 @@ import { getUser } from "@/lib/auth";
 import { loadPricing } from "@/lib/business-access";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import PricingView from "@/components/pricing/pricing-view";
+import JsonLd from "@/components/seo/json-ld";
+import { pageMetadata } from "@/lib/seo/metadata";
+import { pricingFaqs } from "@/lib/seo/faqs";
+import { breadcrumbSchema, faqSchema, graph, softwareSchema } from "@/lib/seo/schema";
+import { trialLabel } from "@/lib/pricing";
 import "@/styles/landing.css";
 import "@/styles/pricing.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pricing | RestroView", description: "Try RestroView free, then pick a simple monthly or yearly plan for your restaurant or café. Pick the modules you need, add UPI & QR payments, or get a website built." };
+export const metadata = pageMetadata({
+  title: "Pricing: Restaurant QR Menu & Billing Software Plans",
+  description: "RestroView pricing for restaurants, cafés and dhabas in India. Start free for one month, then pick a simple monthly or yearly plan. Add UPI payments, inventory or QR card designs any time.",
+  path: "/pricing",
+  keywords: ["restaurant software price", "restaurant billing software price India", "QR menu price", "restaurant POS price Punjab"],
+});
 
 export default async function Pricing() {
   const user = await getUser();
@@ -26,6 +36,7 @@ export default async function Pricing() {
         />
       </main>
       <MarketingFooter signedIn={!!user} />
+      <JsonLd data={graph(softwareSchema(pricing), faqSchema(pricingFaqs(pricing.trial.enabled ? trialLabel(pricing.trial.days) : null)), breadcrumbSchema([["Home", "/"], ["Pricing", "/pricing"]]))} />
     </div>
   );
 }

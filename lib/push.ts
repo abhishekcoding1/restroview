@@ -4,6 +4,7 @@
 // (generate them with `npm run push:keys`). Without them the in-page alerts still work.
 import { env, waitUntil } from "cloudflare:workers";
 import { db } from "./auth";
+import { SITE_URL } from "./seo/site";
 
 export type PushMessage = { title: string; body: string; tag: string; url: string };
 type Sub = { endpoint: string; p256dh: string; auth: string };
@@ -38,7 +39,7 @@ function vapidKey() {
 async function vapidHeader(endpoint: string) {
   const header = b64url(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const claims = b64url(enc.encode(JSON.stringify({
-    aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT?.trim() || "https://restroview.abhishek-project.workers.dev",
+    aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT?.trim() || SITE_URL,
   })));
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await vapidKey(), enc.encode(`${header}.${claims}`)));
   return `vapid t=${header}.${claims}.${b64url(sig)}, k=${pushKey()}`;

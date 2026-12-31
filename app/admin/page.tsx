@@ -1,9 +1,10 @@
+import { privateMetadata } from "@/lib/seo/metadata";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import AdminScreen from "@/components/admin/admin-screen";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Super Admin | RestroView" };
+export const metadata = privateMetadata("Super Admin");
 
 export default async function Page() {
   const user = await requireUser();

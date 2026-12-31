@@ -1,10 +1,11 @@
+import { privateMetadata } from "@/lib/seo/metadata";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { homePath } from "@/lib/business-access";
 import Workspace from "@/components/workspace/workspace";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Dashboard | RestroView" };
+export const metadata = privateMetadata("Dashboard");
 
 export default async function Dashboard() {
   const user = await requireUser();

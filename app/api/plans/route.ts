@@ -1,6 +1,6 @@
 import { clean, db, getUser, json, sameOrigin, type User } from "@/lib/auth";
 import { featuresOf, loadPricing, onTrial, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
-import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey } from "@/lib/model";
+import { FEATURE_INFO, FEATURE_KEYS, isOneTime, uid, type FeatureKey } from "@/lib/model";
 import { activateRequest } from "@/lib/plans";
 import { priceFor, type PlanRequest, type Pricing, type RequestKind } from "@/lib/pricing";
 import { createOrder, razorpayKeys, validPaymentSignature } from "@/lib/razorpay";
@@ -54,7 +54,7 @@ export async function GET() {
 }
 
 type NewRequest = Omit<PlanRequest, "id" | "status" | "created_at" | "method"> & { kind: RequestKind };
-const label = (r: NewRequest) => (r.kind === "addon" ? `${r.plan_name} add-on · monthly` : r.kind === "service" ? `${r.plan_name} · one-time` : `${r.plan_name} plan · ${r.cycle}`);
+const label = (r: NewRequest) => (r.kind === "addon" ? `${r.plan_name} add-on · ${isOneTime(r.plan_id) ? "one-time" : "monthly"}` : r.kind === "service" ? `${r.plan_name} · one-time` : `${r.plan_name} plan · ${r.cycle}`);
 
 /** Starts a Razorpay checkout. The plan or add-on activates (a service is booked) once the payment is verified (confirm or webhook). */
 async function checkout(pricing: Pricing, user: User, shopId: string, request: NewRequest) {

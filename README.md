@@ -150,6 +150,10 @@ npx wrangler secret put VAPID_PRIVATE_KEY  # paste the private key
 
 Put the new public key in `wrangler.jsonc` and deploy. For local testing, put both keys in `.dev.vars`. Without keys, alerts still work while the page is open. iPhones get push alerts only after the site is added to the Home Screen (iOS 16.4+).
 
+## SEO
+
+Public pages have titles, descriptions, canonical links, share previews and structured data; `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` are generated. Local pages: `/restaurant-software-batala`, `/restaurant-software-amritsar`, `/restaurant-software-punjab`. The domain is set once in `lib/seo/site.ts`. See [docs/SEO.md](docs/SEO.md) for the file map, moving to your own domain, and the steps after going live.
+
 ## Scripts
 
 | Command | Purpose |
@@ -168,6 +172,6 @@ Put the new public key in `wrangler.jsonc` and deploy. For local testing, put bo
 - Every phone that scans a table QR has its own visit and bill, so a new guest never lands in someone else's unpaid order. After paying, a new order on the same phone starts a new visit.
 - **Free trial.** When it is on (Super Admin → Plans & pricing → Free trial), an owner's first restaurant is live straight after setup for the trial length (default 30 days) with the modules ticked there, add-ons included. When it ends the dashboard closes until the owner buys a plan on `/pricing`; nothing is deleted. Turning the trial off sends new sign-ups back to approval and the starting plan.
 - **Inventory & recipes.** Owners and managers keep ingredient stock (kg, g, litre, ml, pieces) and set what one plate of each dish uses. When an order leaves "New", its ingredients come off stock once. The page shows what is running low and how many more plates each dish can make. Guests never receive recipes.
-- **Plans, add-ons and services.** The plans give counter payment only; visit stamps are in Premium. **UPI & QR payments** and **QR card designs** are add-on only; **UPI & QR payments** (guests pay the restaurant's UPI ID or scanner from their bill, staff confirm) is sold only as an add-on, and **Website development** (website, branding, SEO) is a one-time service. Both are shown on `/pricing` and edited in **Super Admin → Plans & pricing**. On `/pricing` an owner sees **Upgrade to** on bigger plans and **Switch to** on smaller ones, **Buy now** on each add-on and **Pay & book** on each service.
+- **Plans, add-ons and services.** The plans give counter payment only; visit stamps are in Premium. **UPI & QR payments** (monthly) and **QR card designs** (paid once, kept for good) are add-on only; **UPI & QR payments** (guests pay the restaurant's UPI ID or scanner from their bill, staff confirm) is sold only as an add-on, and **Website development** (website, branding, SEO) is a one-time service. Both are shown on `/pricing` and edited in **Super Admin → Plans & pricing**. On `/pricing` an owner sees **Upgrade to** on bigger plans and **Switch to** on smaller ones, **Buy now** (monthly) or **Buy once** (QR card designs) on each add-on and **Pay & book** on each service.
 - Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
 - Forgotten passwords: **Forgot password?** on the login page sends a request to whoever manages the account. Staff requests appear on the owner's **Staff** page (the owner gives a new temporary password). Owner requests appear in **Super Admin → Password resets**, where the admin creates a one-time reset link (valid 24 hours) and sends it by WhatsApp. Anyone can change their own password from the key icon next to their name in the dashboard.

@@ -1,3 +1,4 @@
+import { privateMetadata } from "@/lib/seo/metadata";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { homePath, loadPricing } from "@/lib/business-access";
@@ -6,7 +7,7 @@ import "@/styles/landing.css";
 import "@/styles/setup.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Set up your restaurant | RestroView" };
+export const metadata = privateMetadata("Set up your restaurant");
 
 export default async function Setup() {
   const user = await requireUser();
