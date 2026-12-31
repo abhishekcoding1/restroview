@@ -358,3 +358,111 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 @media(max-width:670px){.counterlist li{grid-template-columns:1fr auto}.counterlist li>:last-child{grid-column:1/-1}}
 .ratingicon.counter{background:#0b2a43;color:#f4ae1f}
 .readypay{color:#2f7a4f;font-weight:700}
+
+/* ---------- Free trial banner (owner) ---------- */
+.trialbanner{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:20px;border-radius:14px;color:#fff;background:radial-gradient(ellipse 50% 140% at 100% 0,#f4ae1f33,transparent 70%),linear-gradient(120deg,#0b2a43,#18364a)}
+.trialbanner-icon{width:40px;height:40px;border-radius:11px;background:#f4ae1f;color:#0b2a43;display:grid;place-items:center;flex-shrink:0}
+.trialbanner>div{flex:1;min-width:0}
+.trialbanner b{font-size:14.5px}
+.trialbanner p{font-size:13px;color:#c9d7e2;margin-top:2px}
+.trialbanner .primary{background:#f4ae1f;border-color:#f4ae1f;color:#0b2a43}
+.trialbanner .primary:hover{background:#e69910}
+.trialbanner.ending{background:linear-gradient(120deg,#5a3a06,#9c6008)}
+.trialbanner.ending p{color:#f8e3bd}
+@media(max-width:700px){.trialbanner{flex-wrap:wrap}.trialbanner .smallbtn{width:100%}}
+
+/* ---------- Low stock alert (overview) ---------- */
+.stockalert{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:18px;border-color:#f3d6a6;background:#fffaf0}
+.stockalert-icon{width:40px;height:40px;border-radius:11px;background:#fdebc8;color:#9c6008;display:grid;place-items:center;flex-shrink:0}
+.stockalert>div{flex:1;min-width:0}
+.stockalert b{font-size:14px;color:var(--ink)}
+.stockalert p{font-size:13px;color:#7a6a4a;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.stockalert{flex-wrap:wrap}.stockalert .smallbtn{width:100%}}
+
+/* ---------- Inventory & recipes ---------- */
+.inv-start{padding:30px;display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px}
+.inv-start-icon{width:56px;height:56px;border-radius:15px;background:#fff0d4;color:#9c6008;display:grid;place-items:center}
+.inv-start h2{font-size:22px;letter-spacing:-.02em}
+.inv-start ol{list-style:none;margin:0;padding:0;display:grid;gap:12px;width:100%}
+.inv-start li{display:flex;gap:13px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:13px;background:#fbfcfd}
+.inv-start li>b{width:30px;height:30px;border-radius:50%;background:#18364a;color:#f4ae1f;display:grid;place-items:center;font-size:14px;flex-shrink:0}
+.inv-start strong{display:block;font-size:14.5px;color:var(--ink)}
+.inv-start small{font-size:13px}
+.inv-bar{align-items:center;flex-wrap:wrap}
+.inv-bar .salesrange{margin-bottom:0}
+.inv-bar .salesrange b{font-size:11px;margin-left:5px;opacity:.75}
+.inv-table td{vertical-align:middle}
+.inv-amount{font-size:15px;white-space:nowrap}
+.inv-row.low .inv-amount{color:#a8741f}
+.inv-row.out .inv-amount{color:#b2402f}
+.inv-actions{display:flex;gap:6px;flex-wrap:nowrap}
+.inv-tools{white-space:nowrap;text-align:right}
+.inv-none{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.pill.stock-ok{background:#e7f4e9;color:#2f7a4f}
+.pill.stock-low{background:#fff0d9;color:#a8741f}
+.pill.stock-out{background:#fde7e3;color:#b2402f}
+.inv-dishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.inv-dish{padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.inv-dish .between{width:100%}
+.inv-dish h3{font-size:16.5px}
+.inv-dish .muted{font-size:13px;flex:1}
+.inv-dish .smallbtn{margin-top:auto}
+.inv-dish.out{border-color:#f3c9c1}
+.inv-left{font-size:11.5px;font-weight:750;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.inv-left.ok{background:#e7f4e9;color:#2f7a4f}
+.inv-left.low{background:#fff0d9;color:#a8741f}
+.inv-left.out{background:#fde7e3;color:#b2402f}
+.inv-left.none{background:#eef3f7;color:#5d7182}
+.inv-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;flex:1;align-content:flex-start}
+.inv-chips li{font-size:12.5px;padding:5px 9px;border-radius:8px;background:#f4f7fa;border:1px solid #e3eaf0;color:#5d7182}
+.inv-chips b{color:var(--ink);font-weight:650}
+.inv-input{display:flex;align-items:center;border:1px solid #dce5eb;border-radius:9px;background:#fff;overflow:hidden}
+.inv-input:focus-within{outline:3px solid #e69910;outline-offset:1px}
+.inv-input input{border:0;outline:0!important;min-width:0}
+.inv-input em{font-style:normal;font-size:13px;font-weight:650;color:#5d7182;padding:0 12px;background:#f4f7fa;align-self:stretch;display:grid;place-items:center;border-left:1px solid #e3eaf0;white-space:nowrap}
+.inv-input.big input{font-size:22px;font-weight:700;padding:12px 14px}
+.inv-hint{display:block;margin-top:12px;line-height:1.55}
+.inv-modes{display:flex;width:100%;margin-bottom:6px}
+.inv-modes button{flex:1;padding:9px 6px}
+.inv-now{margin-top:6px}
+.inv-quick{display:flex;gap:6px;margin-top:10px}
+.inv-quick .smallbtn{flex:1}
+.inv-preview{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f0f7f2;color:#2f7a4f;font-size:14px}
+.inv-recipe{display:grid;gap:8px;margin-top:14px}
+.inv-recipe-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.inv-addrow{margin-top:8px}
+.inv-empty-recipe p{color:var(--muted);font-size:14px}
+.primary.danger{background:#b2402f;border-color:#b2402f}
+.primary.danger:hover{background:#952f21}
+.modal>p{font-size:14px;color:#526879;line-height:1.6}
+@media(max-width:900px){.inv-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.inv-start{padding:20px}.inv-actions{flex-direction:column}.inv-actions .smallbtn{width:100%}.inv-recipe-row{grid-template-columns:1fr auto}.inv-recipe-row select{grid-column:1/-1}}
+
+/* ---------- Table QR cards ---------- */
+.qrcard-canvas{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 18px 40px -18px #0b2a4366,0 0 0 1px #e3eaf0}
+.qrprint.card-preview{border:0;padding:4px 0 8px;background:none}
+.qrprint.card-preview canvas{width:min(100%,290px)!important;height:auto}
+.qrdesign-preview{display:grid;place-items:center;padding:18px;border-radius:16px;background:repeating-linear-gradient(45deg,#f4f7fa 0 12px,#eef3f7 12px 24px)}
+.qrdesign-preview canvas{width:min(100%,230px)}
+.qrdesign-lock{margin-top:14px}
+.qrdesign-label{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#5d7182;margin:16px 0 8px}
+.qrdesign-designs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qrdesign-designs button{text-align:left;padding:11px 12px;border:1.5px solid #e3eaf0;border-radius:12px;background:#fff;display:flex;flex-direction:column;gap:2px}
+.qrdesign-designs button b{font-size:14px;color:var(--ink)}
+.qrdesign-designs button small{font-size:12px}
+.qrdesign-designs button.on{border-color:#e69910;background:#fffaf0;box-shadow:0 0 0 3px #f4ae1f33}
+.qrdesign-colours{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.qrdesign-colours>button{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #dce5eb}
+.qrdesign-colours>button.on{box-shadow:0 0 0 2px #e69910}
+.qrdesign-custom{width:34px;height:34px;border-radius:50%;overflow:hidden;position:relative;background:conic-gradient(#e5484d,#f4ae1f,#46a758,#0f6674,#6b3a6e,#e5484d);box-shadow:0 0 0 1px #dce5eb;cursor:pointer}
+.qrdesign-custom input{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0;border:0}
+.qrdesign .wide{text-align:center}
+
+/* ---------- Guest: pay at the counter popup ---------- */
+.ratingcard .paynote-lead{color:var(--muted);font-size:14.5px;margin-top:6px}
+.paysteps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;text-align:left}
+.paysteps li{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:12px;background:#f6f8fa;font-size:15px;color:#142d3e}
+.paysteps li b{width:28px;height:28px;border-radius:50%;background:var(--brand,#18364a);color:#fff;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+.paysteps strong{font-weight:800}
+.paynote-hi{margin-top:12px;font-size:13.5px;color:#526879;line-height:1.6}
+.paynote-upi{margin-top:8px}

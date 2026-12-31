@@ -1,7 +1,7 @@
 // Plan activation, shared by the Super Admin panel (manual UPI payments) and Razorpay checkout.
 import { db } from "./auth";
-import { dayEndIndia, loadPricing, parseAddons, type ShopRow } from "./business-access";
-import { FEATURE_INFO, FEATURE_KEYS, parseFeatures, uid, type FeatureKey, type Features } from "./model";
+import { dayEndIndia, loadPricing, ownFeatures, parseAddons, type ShopRow } from "./business-access";
+import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey, type Features } from "./model";
 import { planFeatures, type PlanRequest } from "./pricing";
 
 const DAY = 86400000;
@@ -42,7 +42,7 @@ export async function activateRequest(request: PlanRequest, a: Activation) {
   // Use the plan as it is defined today; fall back to what it included when requested.
   const current = (await loadPricing()).plans.find((x) => x.id === request.plan_id);
   const after = planFeatures(current?.features ?? (JSON.parse(request.features) as string[]));
-  const change = describeChange(parseFeatures(row.features), after);
+  const change = describeChange(ownFeatures(row), after);
   const open = "EXISTS (SELECT 1 FROM plan_requests WHERE id = ? AND status IN ('pending', 'checkout'))";
   const statements = [
     db().prepare(`UPDATE shops SET access_status = 'active', expiry_at = ?, monthly_fee = ?, features = ?, plan = ?, review_note = ?, version = version + 1 WHERE id = ? AND ${open}`)

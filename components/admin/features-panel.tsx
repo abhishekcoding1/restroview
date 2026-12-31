@@ -1,11 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Plus, QrCode, Receipt, Search, Sparkles, Users, Utensils, X } from "lucide-react";
+import { Boxes, Check, ClipboardList, Crown, Gift, Grid2X2, LayoutDashboard, Link2, Lock, Minus, Palette, Plus, QrCode, Receipt, ScanLine, Search, Sparkles, Users, Utensils, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
-import { ADDON_ONLY, CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, type FeatureKey, type Features } from "@/lib/model";
+import { ADDON_ONLY, CORE_FEATURES, effectiveFeatures, FEATURE_INFO, FEATURE_KEYS, TRIAL_PLAN, type FeatureKey, type Features } from "@/lib/model";
 import { inr, planFeatures, type Pricing } from "@/lib/pricing";
 
-const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, upi: QrCode };
+const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, inventory: Boxes, upi: QrCode, qrdesign: ScanLine };
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];
 const DEFAULTS = "defaults";
 
@@ -31,7 +31,7 @@ export default function FeaturesPanel({ businesses, pricing, defaults, selected,
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState("");
   const plans = pricing.plans;
-  const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? "";
+  const planName = (id: string) => (id === TRIAL_PLAN ? "Free trial" : plans.find((p) => p.id === id)?.name ?? "");
   const visible = useMemo(
     () => businesses.filter((b) => b.status !== "Removed" && [b.name, b.ownerName, b.email, planName(b.plan)].join(" ").toLowerCase().includes(query.toLowerCase())),
     // eslint-disable-next-line react-hooks/exhaustive-deps

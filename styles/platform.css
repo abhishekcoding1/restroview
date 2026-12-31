@@ -204,3 +204,19 @@
 .plan-chip.addon{background:#e9f1f7;color:#18364a}
 .plan-chip.service{background:#0b2a43;color:#f4ae1f}
 .request-amount small.request-paid{color:#1f7a47;font-weight:700}
+
+/* Free trial editor (Plans & pricing) */
+.trial-editor{margin-bottom:18px;border:1.5px solid #e3eaf0}
+.trial-editor.on{border-color:#f0d49a;background:linear-gradient(180deg,#fffaf0,#fff 60%)}
+.trial-editor-head{display:flex;align-items:center;gap:14px}
+.trial-editor-head>div{flex:1;min-width:0}
+.trial-editor-head h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trial-editor-head h2 em{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;padding:4px 10px;border-radius:999px;background:#f4ae1f;color:#0b2a43}
+.trial-editor-head p{color:#657686;font-size:13.5px;margin-top:4px}
+.trial-editor-icon{width:46px;height:46px;border-radius:13px;background:#0b2a43;color:#f4ae1f;display:grid;place-items:center;flex-shrink:0}
+.trial-editor-length{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:6px}
+.trial-editor-length .field{width:170px}
+.trial-editor-quick{display:flex;gap:6px}
+.trial-editor-quick button{padding:9px 14px;border-radius:10px;border:1px solid #dce5eb;background:#fff;font-size:13px;font-weight:650;color:#5d7182}
+.trial-editor-quick button.on{background:#18364a;border-color:#18364a;color:#fff}
+.trial-editor-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}

@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Globe, Plus, Puzzle, Star, Trash2, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CheckCircle2, Clock3, Crown, ExternalLink, Eye, EyeOff, Gift, Globe, Plus, Puzzle, Star, Trash2, Wallet, X } from "lucide-react";
 import type { BusinessSummary } from "@/lib/business-access";
 import { ADDON_ONLY, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey } from "@/lib/model";
-import { inr, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service } from "@/lib/pricing";
+import { inr, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type Service, type Trial } from "@/lib/pricing";
 import { ScannerPicker } from "@/components/payments/scanner";
 
 export type Gateway = { ready: boolean; webhook: boolean };
@@ -31,6 +31,8 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
   };
   const setService = (i: number, patch: Partial<Service>) => setDraft((d) => ({ ...d, services: d.services.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
   const save = async (next = draft) => { setBusy(true); if (await onSave(next)) setDraft(next); setBusy(false); };
+  const setTrial = (patch: Partial<Trial>) => setDraft((d) => ({ ...d, trial: { ...d.trial, ...patch } }));
+  const trial = draft.trial;
 
   return (
     <div className="pricing-admin">
@@ -42,6 +44,45 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
         </div>
         <a className="ghost smallbtn" href="/pricing" target="_blank" rel="noreferrer"><ExternalLink size={15} /> Preview</a>
         <button className={"switch"} role="switch" aria-checked={draft.published} data-on={draft.published} aria-label="Publish pricing page" onClick={() => setDraft({ ...draft, published: !draft.published })} />
+      </section>
+
+      <section className={"platform-card trial-editor" + (trial.enabled ? " on" : "")}>
+        <div className="trial-editor-head">
+          <span className="trial-editor-icon"><Gift size={22} /></span>
+          <div>
+            <h2>Free trial for new restaurants {trial.enabled && <em>{trialLabel(trial.days)} free</em>}</h2>
+            <p>{trial.enabled
+              ? `Every new sign-up can use RestroView free for ${trial.days} days with the modules below, straight away, no approval needed. When it ends they choose a plan to continue.`
+              : "Off. New sign-ups wait for your approval and start on the starting plan. Restaurants already on a trial keep it until it ends."}</p>
+          </div>
+          <button className="switch" role="switch" aria-checked={trial.enabled} data-on={trial.enabled} aria-label="Offer a free trial" onClick={() => setTrial({ enabled: !trial.enabled })} />
+        </div>
+        {trial.enabled && (
+          <>
+            <div className="trial-editor-length">
+              <label className="field"><span>Trial length (days)</span><input type="number" min={1} max={90} value={trial.days} onChange={(e) => setTrial({ days: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })} /></label>
+              <div className="trial-editor-quick" role="group" aria-label="Quick lengths">
+                {[7, 14, 30].map((d) => <button key={d} type="button" className={trial.days === d ? "on" : ""} onClick={() => setTrial({ days: d })}>{trialLabel(d)}</button>)}
+              </div>
+            </div>
+            <div className="plan-editor-label">Modules in the free trial <small>Tick what new restaurants get to try, add-ons included.</small></div>
+            <div className="plan-editor-features">
+              {FEATURE_KEYS.map((k) => {
+                const on = trial.features.includes(k);
+                return (
+                  <button key={k} type="button" className={"plan-feature" + (on ? " on" : "")} aria-pressed={on}
+                    onClick={() => setTrial({ features: on ? trial.features.filter((x) => x !== k) : FEATURE_KEYS.filter((x) => x === k || trial.features.includes(x)) })}>
+                    <i>{on && <Check size={13} strokeWidth={3} />}</i>{FEATURE_INFO[k].name}{ADDON_ONLY.includes(k) && <em className="addon-only">add-on</em>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="trial-editor-foot">
+              <button type="button" className="ghost smallbtn" onClick={() => setTrial({ features: [...FEATURE_KEYS] })}>Select every module</button>
+              <small className="plan-editor-hint">Saving also updates restaurants that are on the trial now.</small>
+            </div>
+          </>
+        )}
       </section>
 
       <div className="pricing-plans">
@@ -81,7 +122,7 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
             <div className="plan-editor-flags">
               <label><input type="checkbox" checked={p.popular} onChange={(e) => setPlan(i, { popular: e.target.checked })} /> <Star size={14} /> Most popular</label>
               <label><input type="checkbox" checked={p.active} onChange={(e) => setPlan(i, { active: e.target.checked })} /> Show on pricing page</label>
-              <label><input type="radio" name="default-plan" checked={draft.defaultPlan !== "" && draft.defaultPlan === p.id && !!p.id} disabled={!p.id} onChange={() => setDraft({ ...draft, defaultPlan: p.id })} /> Starting plan for new sign-ups{!p.id && " (save first)"}</label>
+              <label><input type="radio" name="default-plan" checked={draft.defaultPlan !== "" && draft.defaultPlan === p.id && !!p.id} disabled={!p.id} onChange={() => setDraft({ ...draft, defaultPlan: p.id })} /> {trial.enabled ? "Starting plan if the trial is off" : "Starting plan for new sign-ups"}{!p.id && " (save first)"}</label>
             </div>
           </article>
         ))}
@@ -95,7 +136,7 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
       <div className="pricing-extra">
         <section className="platform-card">
           <h2>Single-module add-ons</h2>
-          <p className="muted">Shown on the pricing page; owners buy them on top of their plan. Leave 0 to hide. UPI &amp; QR payments is in no plan: it is sold only as an add-on.</p>
+          <p className="muted">Shown on the pricing page; owners buy them on top of their plan. Leave 0 to hide. UPI &amp; QR payments and QR card designs are in no plan: they are sold only as add-ons.</p>
           <div className="addon-grid">
             {FEATURE_KEYS.map((k) => (
               <label key={k} className="field"><span>{FEATURE_INFO[k].name}{ADDON_ONLY.includes(k) && <em className="addon-only">add-on only</em>} (₹/month)</span>

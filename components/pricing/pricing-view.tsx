@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
-  Phone, Puzzle, QrCode as QrIcon, Receipt, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
+  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, CalendarCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Download, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
+  Phone, Puzzle, QrCode as QrIcon, Receipt, Rocket, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { ADDON_ONLY, CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, type FeatureKey } from "@/lib/model";
-import { inr, priceFor, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service } from "@/lib/pricing";
+import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/pricing";
 import { upiLink } from "@/lib/billing";
 import { qrMatrix } from "@/lib/qr";
 
 type Cycle = "monthly" | "yearly";
-type OwnerShop = { id: string; name: string; plan: string; status: string; expiryAt: number; features: FeatureKey[]; addons: FeatureKey[] };
+type OwnerShop = { id: string; name: string; plan: string; status: string; expiryAt: number; trial: boolean; features: FeatureKey[]; addons: FeatureKey[] };
 type OwnerState = { shops: OwnerShop[]; requests: PlanRequest[] };
 /** How this owner can pay RestroView: manual UPI (ID and/or scanner) and, when connected, Razorpay. */
 type Payment = { upi: string; name: string; note: string; qr: string; online: boolean };
@@ -36,7 +36,21 @@ function loadRazorpay() {
   });
 }
 
-const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, upi: QrIcon };
+const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, inventory: Boxes, upi: QrIcon, qrdesign: ScanLine };
+/** How the big add-on cards sell each add-on-only module. */
+const FEATURED: Partial<Record<FeatureKey, { chips: [typeof Gift, string][]; body: string; points: string[] }>> = {
+  upi: {
+    chips: [[Store, "Counter"], [Smartphone, "UPI app"], [QrIcon, "Scan QR"]],
+    body: "Every plan lets guests pay at your counter. With this add-on, guests can also pay from their phone: they scan your UPI QR or open their UPI app from the bill, straight to your account. You or a manager confirm each payment.",
+    points: ["Your UPI ID and your own QR scanner on every bill", "Money goes straight to your bank. RestroView takes no share", "Counter payment stays available too"],
+  },
+  qrdesign: {
+    chips: [[Palette, "4 designs"], [Sparkles, "Any colour"], [Download, "Print-ready"]],
+    body: "Make the QR card on every table look like your restaurant. Pick Classic, Bold, Minimal or Elegant, choose your colour and your own line of text, then download each card ready to print.",
+    points: ["Four card designs, with your logo", "Any colour and your own line under the QR", "Download print-ready cards for every table"],
+  },
+};
+const dateOf = (t: number) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "long" });
 const CORE_ICONS = [Utensils, Grid2X2, LayoutDashboard];
 
 function QrCode({ text, size = 168 }: { text: string; size?: number }) {
@@ -56,8 +70,8 @@ function QrCode({ text, size = 168 }: { text: string; size?: number }) {
   return <canvas ref={ref} className="pricing-qr" aria-label="UPI payment QR code" />;
 }
 
-export default function PricingView({ published, plans, addons, services, viewer }: {
-  published: boolean; plans: Plan[]; addons: Pricing["addons"]; services: Service[]; viewer: "guest" | "owner" | "admin";
+export default function PricingView({ published, plans, addons, services, trial, viewer }: {
+  published: boolean; plans: Plan[]; addons: Pricing["addons"]; services: Service[]; trial: Trial; viewer: "guest" | "owner" | "admin";
 }) {
   const offersYearly = plans.some((p) => p.yearly > 0);
   const [cycle, setCycle] = useState<Cycle>("monthly");
@@ -85,6 +99,11 @@ export default function PricingView({ published, plans, addons, services, viewer
   const activePlan = shop?.status === "Active" ? plans.find((p) => p.id === shop.plan) : undefined;
   const moduleAddons = FEATURE_KEYS.filter((k) => (addons[k] ?? 0) > 0);
   const featured = moduleAddons.filter((k) => ADDON_ONLY.includes(k)), singles = moduleAddons.filter((k) => !ADDON_ONLY.includes(k));
+  const fromPrice = Math.min(...plans.map((p) => p.monthly).filter((n) => n > 0));
+  const trialName = trialLabel(trial.days);
+  const trialDaysLeft = shop?.trial ? Math.max(0, Math.ceil((shop.expiryAt - Date.now()) / 86400000)) : 0;
+  /** An add-on the restaurant keeps. On the free trial everything is on, so only bought add-ons count. */
+  const hasAddon = (k: FeatureKey) => (shop?.trial ? shop.addons.includes(k) : !!shop?.features.includes(k));
 
   const planItem = (p: Plan): Item => ({ kind: "plan", id: p.id, name: p.name, title: `${p.name} plan`, includes: p.features.map((k) => FEATURE_INFO[k].name), amount: priceFor(p, cycleOf(p)), cycle: cycleOf(p), period: cycleOf(p) === "yearly" ? "1 year" : "1 month" });
   const addonItem = (k: FeatureKey): Item => ({ kind: "addon", id: k, name: FEATURE_INFO[k].name, title: `${FEATURE_INFO[k].name} add-on`, includes: [FEATURE_INFO[k].description], amount: addons[k] ?? 0, cycle: "monthly", period: "1 month" });
@@ -174,7 +193,7 @@ export default function PricingView({ published, plans, addons, services, viewer
         <div className="landing-wrap">
           <span className="pricing-kicker"><Sparkles size={15} /> PRICING</span>
           <h1>Plans are coming soon</h1>
-          <p>We&apos;re finalising simple monthly plans for restaurants and cafés. You can create your account and set up your restaurant today.</p>
+          <p>We&apos;re finalising simple monthly plans for restaurants and cafés. {trial.enabled ? `Create your account today and use every feature free for ${trialName}.` : "You can create your account and set up your restaurant today."}</p>
           {viewer === "guest" && <a className="landing-primary huge" href="/signup">Create your account</a>}
           {viewer === "admin" && <a className="landing-primary huge" href="/admin">Set up plans in Super Admin</a>}
         </div>
@@ -187,8 +206,8 @@ export default function PricingView({ published, plans, addons, services, viewer
       <section className="pricing-hero">
         <div className="landing-wrap">
           <span className="pricing-kicker"><Sparkles size={15} /> PRICING</span>
-          <h1>Pick the plan that fits <span>your restaurant.</span></h1>
-          <p>Every plan includes your digital menu, table QR codes, dashboard and counter payments. Upgrade anytime, and add only the extras you need.</p>
+          <h1>{trial.enabled ? <>Start free. <span>Pick a plan later.</span></> : <>Pick the plan that fits <span>your restaurant.</span></>}</h1>
+          <p>{trial.enabled ? `Use every feature free for ${trialName}. Then choose a plan: each includes your digital menu, table QR codes, dashboard and counter payments.` : "Every plan includes your digital menu, table QR codes, dashboard and counter payments. Upgrade anytime, and add only the extras you need."}</p>
           {offersYearly && (
             <div className="cycle-toggle" role="radiogroup" aria-label="Billing period">
               <button role="radio" aria-checked={cycle === "monthly"} className={cycle === "monthly" ? "on" : ""} onClick={() => setCycle("monthly")}>Monthly</button>
@@ -198,6 +217,8 @@ export default function PricingView({ published, plans, addons, services, viewer
           {viewer === "owner" && owner && owner.shops.length > 1 && (
             <label className="pricing-shop">For <select value={shopId} onChange={(e) => setShopId(e.target.value)}>{owner.shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           )}
+          {shop?.trial && shop.status === "Active" && <p className="pricing-current trial"><Gift size={16} /><span>{shop.name} is on the free trial until <b>{dateOf(shop.expiryAt)}</b> ({trialDaysLeft <= 1 ? "ends today" : `${trialDaysLeft} days left`}). Choose a plan now: it starts when your trial ends, so you lose no days.</span></p>}
+          {shop?.trial && shop.status === "Expired" && <p className="pricing-current ended"><Clock3 size={16} /><span>Your free trial has ended. Choose a plan to switch {shop.name} back on. Your menu, tables and records are saved.</span></p>}
           {activePlan && <p className="pricing-current"><BadgeCheck size={16} /><span>{shop?.name} is on <b>{activePlan.name}</b>. Choose a bigger plan to upgrade; your modules switch on as soon as it is activated.</span></p>}
           {pending && (
             <div className="pricing-pending" role="status">
@@ -207,6 +228,31 @@ export default function PricingView({ published, plans, addons, services, viewer
           )}
         </div>
       </section>
+
+      {trial.enabled && (
+        <section className="landing-wrap trial-band" aria-label="Free trial">
+          <div className="trial-band-card">
+            <div className="trial-band-badge" aria-hidden="true"><b>{trial.days === 30 || trial.days === 31 ? "1" : trial.days}</b><span>{trial.days === 30 || trial.days === 31 ? "month" : "days"}</span><em>FREE</em></div>
+            <div className="trial-band-copy">
+              <span className="pricing-kicker"><Gift size={14} /> FREE TRIAL</span>
+              <h2>Try everything free for {trialName}.</h2>
+              <p>No payment to start. Your restaurant goes live the moment you sign up, with every feature switched on. When the trial ends, pick the plan that suits you.</p>
+              <ul className="trial-band-mods">{trial.features.slice(0, 8).map((k) => { const Icon = ICONS[k]; return <li key={k}><Icon size={14} /> {FEATURE_INFO[k].name}</li>; })}</ul>
+            </div>
+            <ol className="trial-band-steps">
+              <li><span><Rocket size={17} /></span><div><b>Today</b><small>Sign up and set up your menu and tables</small></div></li>
+              <li><span><Sparkles size={17} /></span><div><b>{trialName} free</b><small>Take orders with every feature on</small></div></li>
+              <li><span><CalendarCheck size={17} /></span><div><b>Then choose a plan</b><small>{Number.isFinite(fromPrice) ? `From ${inr(fromPrice)}/month. Your data stays.` : "Your data stays."}</small></div></li>
+            </ol>
+            <div className="trial-band-cta">
+              {viewer === "guest" && <a className="plan-cta upgrade" href="/signup">Start my free {trialName === "1 month" ? "month" : "trial"} <ArrowRight size={16} /></a>}
+              {viewer === "admin" && <a className="plan-cta ghost" href="/admin">Edit the free trial</a>}
+              {viewer === "owner" && shop?.trial && shop.status === "Active" && <span className="trial-band-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
+              {viewer === "guest" && <small>No card. No approval wait.</small>}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="landing-wrap pricing-grid" style={{ ["--cols" as string]: Math.min(plans.length, 4) }}>
         {plans.map((p) => {
@@ -243,24 +289,21 @@ export default function PricingView({ published, plans, addons, services, viewer
             <p>Add-ons are bought separately, on top of any plan, and billed monthly. Your plan stays the same.</p>
           </div>
           {featured.map((k) => {
-            const Icon = ICONS[k];
+            const Icon = ICONS[k], copy = FEATURED[k], req = FEATURE_INFO[k].requires;
             return (
-              <article key={k} className="addon-feature">
-                <div className="addon-feature-art" aria-hidden="true"><span><Icon size={30} /></span><i><Store size={15} /> Counter</i><i><Smartphone size={15} /> UPI app</i><i><QrIcon size={15} /> Scan QR</i></div>
+              <article key={k} className={"addon-feature " + k}>
+                <div className="addon-feature-art" aria-hidden="true"><span><Icon size={30} /></span>{copy?.chips.map(([C, label]) => <i key={label}><C size={15} /> {label}</i>)}</div>
                 <div className="addon-feature-body">
                   <span className="addon-tag">Not in any plan · sold separately</span>
                   <h3>{FEATURE_INFO[k].name}</h3>
-                  <p>Every plan lets guests pay at your counter. With this add-on, guests can also pay from their phone: they scan your UPI QR or open their UPI app from the bill, straight to your account. You or a manager confirm each payment.</p>
-                  <ul>
-                    <li><Check size={15} strokeWidth={3} /> Your UPI ID and your own QR scanner on every bill</li>
-                    <li><Check size={15} strokeWidth={3} /> Money goes straight to your bank. RestroView takes no share</li>
-                    <li><Check size={15} strokeWidth={3} /> Counter payment stays available too</li>
-                  </ul>
+                  <p>{copy?.body ?? FEATURE_INFO[k].description}</p>
+                  {copy && <ul>{copy.points.map((x) => <li key={x}><Check size={15} strokeWidth={3} /> {x}</li>)}</ul>}
                 </div>
                 <div className="addon-feature-buy">
                   <div className="plan-price"><b>{inr(addons[k] ?? 0)}</b><span>/month</span></div>
-                  <small>Needs {FEATURE_INFO[FEATURE_INFO[k].requires ?? "billing"].name} (in every plan)</small>
-                  {extraCta(addonItem(k), !!shop?.features.includes(k))}
+                  <small>{req ? `Needs ${FEATURE_INFO[req].name} (in every plan)` : "Works with every plan"}</small>
+                  {extraCta(addonItem(k), hasAddon(k))}
+                  {shop?.trial && !hasAddon(k) && <small className="addon-trial-note">On in your free trial. Buy it to keep it afterwards.</small>}
                 </div>
               </article>
             );
@@ -274,7 +317,7 @@ export default function PricingView({ published, plans, addons, services, viewer
                   return (
                     <div key={k}>
                       <span><Icon size={18} /></span><b>{FEATURE_INFO[k].name}</b><small>{inr(addons[k]!)}/month</small>
-                      {extraCta(addonItem(k), !!shop?.features.includes(k))}
+                      {extraCta(addonItem(k), hasAddon(k))}
                     </div>
                   );
                 })}
@@ -327,7 +370,8 @@ export default function PricingView({ published, plans, addons, services, viewer
       <section className="landing-wrap pricing-steps">
         <h2>How it works</h2>
         <ol>
-          <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing. Add extras like UPI &amp; QR payments whenever you need them.</p></li>
+          {trial.enabled && <li><span><Gift size={20} /></span><b>Start free</b><p>Sign up and use every feature free for {trialName}. No payment, no waiting for approval.</p></li>}
+          <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing. Add extras like UPI &amp; QR payments or QR card designs whenever you need them.</p></li>
           {payment?.online
             ? <li><span><Wallet size={20} /></span><b>Pay online</b><p>Pay securely by card, UPI or netbanking through Razorpay.</p></li>
             : <li><span><Wallet size={20} /></span><b>Pay at checkout</b><p>Scan the UPI QR at checkout and tap “I&apos;ve paid”. That&apos;s it.</p></li>}
@@ -337,6 +381,9 @@ export default function PricingView({ published, plans, addons, services, viewer
 
       <section className="landing-wrap pricing-faq">
         <h2>Questions</h2>
+        {trial.enabled && <details><summary>Is there a free trial?</summary><p>Yes. Every new restaurant gets {trialName} free with every feature switched on, straight after sign-up. No payment details needed. Near the end you choose a plan; if you choose early, it starts after your trial so you lose no days.</p></details>}
+        {trial.enabled && <details><summary>What happens when my free trial ends?</summary><p>Your dashboard and guest ordering pause until you choose a plan. Nothing is deleted: your menu, tables, staff and records are all there when you continue.</p></details>}
+        <details><summary>How does inventory work?</summary><p>Add your ingredients with how much you have, then set what one plate of each dish uses. When the kitchen accepts an order, those amounts come off stock automatically. You see what is running low and how many more plates each dish can make.</p></details>
         <details><summary>How do guests pay?</summary><p>On every plan, guests pay at your counter. When their food is served they get a message to pay at the counter, and you or a manager mark the bill paid. If you want guests to pay from their phone too, add UPI &amp; QR payments.</p></details>
         <details><summary>Does RestroView take a share of my restaurant&apos;s bills?</summary><p>No. Guests pay you directly, at the counter or by UPI to your own account. Your plan and add-ons are the only things you pay RestroView.</p></details>
         <details><summary>Can I upgrade my plan, say from Medium to Premium?</summary><p>Yes. Tap “Upgrade to” on the bigger plan and pay for it. Once it&apos;s activated, the extra modules switch on straight away and the new period is added after your current end date, so you lose no days.</p></details>

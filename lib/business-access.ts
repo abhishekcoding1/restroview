@@ -1,8 +1,8 @@
 import { db, type User } from "./auth";
-import { parsePricing, planFeatures } from "./pricing";
+import { parsePricing, planFeatures, trialFeatures } from "./pricing";
 import {
-  ADDON_ONLY, ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST,
-  type Bill, type FeatureKey, type Features, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop,
+  ADDON_ONLY, ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
+  type Bill, type FeatureKey, type Features, type InventoryItem, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop, type Unit,
 } from "./model";
 
 export type ShopRow = {
@@ -46,8 +46,12 @@ export const canSetUp = (r: Pick<ShopRow, "access_status" | "expiry_at">) => {
   return state === "Active" || state === "Pending";
 };
 
+/** Whether the restaurant is on its free trial (which may include add-on modules too). */
+export const onTrial = (r: { plan?: string | null }) => r.plan === TRIAL_PLAN;
+/** The modules the restaurant's plan (or free trial) switches on. */
+export const ownFeatures = (r: Pick<ShopRow, "features"> & { plan?: string | null }) => parseFeatures(r.features, onTrial(r));
 /** Effective features of a restaurant, with dependencies applied. */
-export const featuresOf = (r: Pick<ShopRow, "features" | "addons">) => effectiveFeatures(withAddons(parseFeatures(r.features), parseAddons(r.addons)));
+export const featuresOf = (r: Pick<ShopRow, "features" | "addons"> & { plan?: string | null }) => effectiveFeatures(withAddons(ownFeatures(r), parseAddons(r.addons)));
 
 /** Modules the Super Admin added on top of the plan. */
 export const parseAddons = (v: string | undefined | null): FeatureKey[] => {
@@ -102,7 +106,7 @@ export function summarize(r: ShopRow, role: string, owner?: { email: string; pho
     id: r.id, name: s.name, ownerName: s.ownerName, address: s.address, phone: owner?.phone || s.phone || "",
     email: owner?.email ?? "", status: stateOf(r), expiryAt: r.expiry_at, monthlyFee: isOwner ? r.monthly_fee / 100 : 0,
     createdAt: r.created_at, note: isOwner ? r.review_note : "", role,
-    features: withAddons(parseFeatures(r.features), parseAddons(r.addons)), planFeatures: parseFeatures(r.features), addons: parseAddons(r.addons),
+    features: withAddons(ownFeatures(r), parseAddons(r.addons)), planFeatures: ownFeatures(r), addons: parseAddons(r.addons),
     logo: logoUrl(r), accent: s.accent, plan: r.plan ?? "",
   };
 }
@@ -128,7 +132,8 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
   const isOwner = role === "Owner";
   const recent = now - DAY, week = now - 7 * DAY;
   const canReview = isOwner || role === "Manager";
-  const [staff, orders, bills, loyalty, today, month, ratingAvg, ratingRecent] = await db().batch([
+  const features = featuresOf(row);
+  const [staff, orders, bills, loyalty, today, month, ratingAvg, ratingRecent, stock] = await db().batch([
     db().prepare("SELECT m.id, u.name, u.email, m.role, (u.created_by = ?2) AS own, COALESCE(r.requested_at, 0) AS resetAsked FROM members m JOIN users u ON u.id = m.user_id LEFT JOIN reset_requests r ON r.user_id = u.id WHERE m.shop = ?1 ORDER BY u.name").bind(row.id, row.owner_id),
     db().prepare("SELECT * FROM orders WHERE shop = ? AND cleared = 0 AND (created_at > ? OR (status <> 'Served' AND created_at > ?)) ORDER BY created_at").bind(row.id, recent, week),
     db().prepare("SELECT b.*, r.stars AS rating FROM bills b LEFT JOIN ratings r ON r.bill = b.id WHERE b.shop = ? AND (b.created_at > ? OR (b.status <> 'Paid' AND b.created_at > ?) OR b.session IN (SELECT session FROM orders WHERE shop = b.shop AND cleared = 0 AND status <> 'Served' AND created_at > ?)) ORDER BY b.created_at").bind(row.id, recent, week, week),
@@ -137,6 +142,8 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     db().prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM bills WHERE shop = ? AND status = 'Paid' AND paid_at >= ?").bind(row.id, startOfMonthIST(now)),
     db().prepare("SELECT COALESCE(AVG(stars), 0) AS average, COUNT(*) AS n FROM ratings WHERE shop = ? AND created_at > ?").bind(row.id, now - 30 * DAY),
     db().prepare("SELECT stars, comment, table_id, created_at FROM ratings WHERE shop = ? ORDER BY created_at DESC LIMIT 6").bind(row.id),
+    // Ingredients: owner and managers, when Inventory & recipes is on.
+    db().prepare("SELECT id, name, unit, stock, low_at, updated_at FROM inventory WHERE shop = ? AND ? ORDER BY name COLLATE NOCASE").bind(row.id, canReview && features.inventory ? 1 : 0),
   ]);
   const ra = ratingAvg.results[0] as { average: number; n: number };
   const t = today.results[0] as { total: number; n: number }, m = month.results[0] as { total: number; n: number };
@@ -145,8 +152,10 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     id: row.id,
     role,
     status: stateOf(row, now),
-    features: featuresOf(row),
-    plan: role === "Owner" && row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
+    features,
+    plan: !isOwner ? "" : onTrial(row) ? "Free trial" : row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
+    trialEnds: isOwner && onTrial(row) ? row.expiry_at : 0,
+    inventory: canReview && features.inventory ? (stock.results as { id: string; name: string; unit: string; stock: number; low_at: number; updated_at: number }[]).map(toStock) : undefined,
     logo: logoUrl(row),
     payQr: payQrUrl(row),
     staff: isOwner ? (staff.results as (Omit<Shop["staff"][number], "own"> & { own: number })[]).map((m) => ({ ...m, own: m.own === 1 })) : [],
@@ -224,12 +233,23 @@ export async function loadPricing() {
   return parsePricing(row?.value);
 }
 
-/** Plan and features a newly created restaurant starts with: the default plan, else the default features. */
-export async function newShopAccess() {
+/**
+ * Plan and features a newly created restaurant starts with. An owner's first restaurant gets the
+ * free trial when it is on (active straight away, `trialDays`); otherwise the default plan, else
+ * the default features, waiting for approval.
+ */
+export async function newShopAccess(first = false): Promise<{ plan: string; features: string; trialDays: number }> {
   const pricing = await loadPricing();
+  if (first && pricing.trial.enabled) return { plan: TRIAL_PLAN, features: JSON.stringify(trialFeatures(pricing.trial.features)), trialDays: pricing.trial.days };
   const plan = pricing.plans.find((p) => p.id === pricing.defaultPlan);
-  return plan ? { plan: plan.id, features: JSON.stringify(planFeatures(plan.features)) } : { plan: "", features: await defaultFeatures() };
+  return plan ? { plan: plan.id, features: JSON.stringify(planFeatures(plan.features)), trialDays: 0 } : { plan: "", features: await defaultFeatures(), trialDays: 0 };
 }
+
+type StockRow = { id: string; name: string; unit: string; stock: number; low_at: number; updated_at: number };
+export const toStock = (r: StockRow): InventoryItem => ({
+  id: r.id, name: r.name, unit: (UNIT_KEYS.includes(r.unit as Unit) ? r.unit : "pcs") as Unit,
+  stock: Math.round(r.stock * 1000) / 1000, lowAt: r.low_at, updated: r.updated_at,
+});
 
 /** RestroView's uploaded UPI scanner for plan payments, as a cacheable URL, or "". */
 export async function platformQrUrl() {

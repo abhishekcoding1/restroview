@@ -1,8 +1,8 @@
 import { clean, db, destroyAllSessions, getUser, hashPassword, issueResetLink, json, sameOrigin, temporaryPassword } from "@/lib/auth";
-import { dayEndIndia, defaultFeatures, loadPricing, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
+import { dayEndIndia, defaultFeatures, loadPricing, ownFeatures, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/business-access";
 import { activateRequest, describeChange } from "@/lib/plans";
-import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "@/lib/pricing";
-import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/model";
+import { planFeatures, priceFor, sanitizePricing, trialFeatures, type PlanRequest } from "@/lib/pricing";
+import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, TRIAL_PLAN, type FeatureKey } from "@/lib/model";
 import { isValidImage } from "@/lib/images";
 import { razorpayKeys } from "@/lib/razorpay";
 
@@ -118,6 +118,8 @@ export async function POST(req: Request) {
         // Restaurants always follow their plan: a changed plan updates everyone on it.
         ...pricing.plans.map((plan) =>
           db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(features(plan.features), plan.id)),
+        // Restaurants on the free trial get the trial's modules as they are now.
+        db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(JSON.stringify(trialFeatures(pricing.trial.features)), TRIAL_PLAN),
       ]);
       return json(await snapshot());
     }
@@ -155,7 +157,7 @@ export async function POST(req: Request) {
       const plan = pricing.plans.find((x) => x.id === planId);
       if (planId && !plan) return json({ error: "Choose a plan." }, 400);
       const after = plan ? planFeatures(plan.features) : parseFeatures(await defaultFeatures());
-      const change = describeChange(parseFeatures(shop.features), after);
+      const change = describeChange(ownFeatures(shop), after);
       await db().batch([
         db().prepare("UPDATE shops SET plan = ?, features = ?, version = version + 1 WHERE id = ?").bind(plan?.id ?? "", JSON.stringify(after), id),
         db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) VALUES (?, ?, 'plan changed', ?, ?, ?)")

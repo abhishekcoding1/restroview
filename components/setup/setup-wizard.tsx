@@ -22,7 +22,7 @@ const SAMPLE_MENU = [["🍕", "Margherita pizza", "₹249"], ["🍔", "Classic b
 const initials = (name: string) => name.split(" ").filter(Boolean).map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "R";
 const validPhone = (v: string) => /^[0-9+\-\s]{10,20}$/.test(v.trim());
 
-export default function SetupWizard({ name, email, phone }: { name: string; email: string; phone: string }) {
+export default function SetupWizard({ name, email, phone, trialDays = 0 }: { name: string; email: string; phone: string; /** Free trial length; 0 = waits for approval. */ trialDays?: number }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({ restaurant: "", address: "", phone, logo: "", accent: DEFAULT_ACCENT as string, tables: 8 });
   const [error, setError] = useState("");
@@ -176,7 +176,9 @@ export default function SetupWizard({ name, email, phone }: { name: string; emai
                 <ol>
                   <li><b>Your dashboard opens right away</b><span>Add your menu, tables and staff.</span></li>
                   <li><b>Print your table QR codes</b><span>Download them from Tables &amp; QR codes.</span></li>
-                  <li><b>RestroView approves your restaurant</b><span>Then guests can scan and order. <ShieldCheck size={13} /></span></li>
+                  {trialDays
+                    ? <li><b>Your {trialDays === 30 || trialDays === 31 ? "free month" : `${trialDays}-day free trial`} starts now</b><span>Guests can scan and order straight away, with every feature on. <ShieldCheck size={13} /></span></li>
+                    : <li><b>RestroView approves your restaurant</b><span>Then guests can scan and order. <ShieldCheck size={13} /></span></li>}
                 </ol>
               </div>
             </div>

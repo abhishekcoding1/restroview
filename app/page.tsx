@@ -1,5 +1,8 @@
-import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee} from "lucide-react";
+import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck} from "lucide-react";
 import {getUser} from "@/lib/auth";
+import {loadPricing} from "@/lib/business-access";
+import {FEATURE_INFO,type FeatureKey} from "@/lib/model";
+import {inr,trialLabel} from "@/lib/pricing";
 import {BrandIcon} from "@/components/brand/brand-mark";
 import {MarketingHeader,MarketingFooter} from "@/components/layout/marketing-shell";
 import Workspace from "@/components/workspace/workspace";
@@ -31,19 +34,39 @@ const steps=[
  {art:BillArt,title:"Bill, pay and reward",description:"Once the food is served, guests are asked to pay at your counter. Mark it paid in one tap and the table frees up."},
 ];
 
+const MOD_ICONS:Record<FeatureKey,typeof Gift>={ordering:ClipboardList,billing:Receipt,loyalty:Gift,staff:Users,branding:Palette,inventory:Boxes,upi:QrCode,qrdesign:ScanLine};
+
+/** The free trial, told as a short timeline: sign up today, use everything, then choose a plan. */
+function TrialSection({days,features,from,cta}:{days:number,features:FeatureKey[],from:number,cta:string}){
+ const label=trialLabel(days),month=days===30||days===31;
+ return <section id="free-trial" className="lx-section lx-trial"><div className="landing-wrap"><div className="lx-trial-card">
+  <div className="lx-trial-copy"><span className="lx-trial-kicker"><Gift size={15}/> FREE TRIAL</span><h2>{month?<>Your first month<br/>is on us.</>:<>Try it free<br/>for {label}.</>}</h2><p>Sign up and your restaurant is live in minutes, with every feature switched on. No payment details, no approval wait. Pick a plan only when you are sure.</p>
+   <a className="lx-btn-gold" href={cta}>{month?'Start my free month':'Start my free trial'}<ArrowRight size={18}/></a>
+   <ul className="lx-trial-mods" aria-label="Included in the free trial">{features.map(k=>{const Icon=MOD_ICONS[k];return <li key={k}><Icon size={15}/>{FEATURE_INFO[k].name}</li>})}</ul></div>
+  <ol className="lx-trial-line" data-live>
+   <li style={{"--i":0} as React.CSSProperties}><span className="lx-trial-dot"><Rocket size={20}/></span><div><small>TODAY</small><b>Create your restaurant</b><p>Add your menu, tables and logo. Print your table QR codes.</p></div></li>
+   <li style={{"--i":1} as React.CSSProperties}><span className="lx-trial-dot gold"><Sparkles size={20}/></span><div><small>{month?'DAY 1 TO 30':'FOR '+days+' DAYS'}</small><b>Everything, free</b><p>Take real orders, run your kitchen, bills, inventory and more.</p></div></li>
+   <li style={{"--i":2} as React.CSSProperties}><span className="lx-trial-dot"><CalendarCheck size={20}/></span><div><small>{month?'AFTER 1 MONTH':'AFTER '+days+' DAYS'}</small><b>Choose your plan</b><p>{from?'Plans from '+inr(from)+' a month. ':''}Your menu, tables and records stay as they are.</p></div></li>
+  </ol>
+ </div></div></section>}
+
 export default async function Landing({searchParams}:{searchParams:Promise<{t?:string}>}){
   const params=await searchParams;
   if(params?.t)return <Workspace/>;
   const user=await getUser();
   const admin=!!user?.isAdmin;
   const destination=user?(admin?"/admin":"/dashboard"):"/signup";
+  const pricing=await loadPricing();
+  const trial=pricing.trial.enabled?pricing.trial:null;
+  const trialName=trial?trialLabel(trial.days):"";
+  const fromPrice=pricing.published?Math.min(...pricing.plans.filter(p=>p.active&&p.monthly>0).map(p=>p.monthly)):0;
   return <div className="landing lx">
   <MarketingHeader signedIn={!!user} superAdmin={admin}/>
   <LiveRegions/>
   <main className="landing-main">
   <section className="lx-hero"><div className="lx-hero-bg" aria-hidden="true"><div className="lx-floor"/><div className="lx-glow"/></div>
-   <div className="landing-wrap lx-hero-grid"><div className="lx-hero-copy"><h1>Great food.<br/><span>Smarter service.</span><br/>Happier guests.</h1><p>One digital workspace for QR menus, table orders, kitchen staff, billing and loyalty. Let guests scan and order while you focus on serving.</p><div className="lx-hero-actions"><a className="lx-btn-gold" href={destination}>{user?"Open your dashboard":"Create your restaurant"}<ArrowRight size={18}/></a><a className="lx-btn-ghost" href="#how-it-works">See how it works</a></div><div className="lx-hero-note"><CheckCircle2 size={16}/> Browser-based ordering <span/> Separate restaurant workspaces</div></div><Scene/></div>
-   <div className="landing-wrap"><div className="lx-strip">{[[ScanLine,'Table QR codes'],[ClipboardList,'Live orders'],[Receipt,'Automatic billing'],[Gift,'Visit rewards']].map(([Icon,label]:any)=><div key={label}><Icon size={20}/><b>{label}</b></div>)}</div></div>
+   <div className="landing-wrap lx-hero-grid"><div className="lx-hero-copy">{trial&&<a className="lx-trial-pill" href="#free-trial"><span><Gift size={14}/> {trialName} free</span>Every feature included, no payment to start<ArrowRight size={15}/></a>}<h1>Great food.<br/><span>Smarter service.</span><br/>Happier guests.</h1><p>One digital workspace for QR menus, table orders, kitchen staff, billing and loyalty. Let guests scan and order while you focus on serving.</p><div className="lx-hero-actions"><a className="lx-btn-gold" href={destination}>{user?"Open your dashboard":trial?"Start free for "+trialName:"Create your restaurant"}<ArrowRight size={18}/></a><a className="lx-btn-ghost" href="#how-it-works">See how it works</a></div><div className="lx-hero-note"><CheckCircle2 size={16}/> {trial?<>No card needed <span/> Live in minutes <span/> No auto-charge</>:<>Browser-based ordering <span/> Separate restaurant workspaces</>}</div></div><Scene/></div>
+   <div className="landing-wrap"><div className="lx-strip">{[[ScanLine,'Table QR codes'],[ClipboardList,'Live orders'],[Receipt,'Automatic billing'],[Boxes,'Inventory & recipes']].map(([Icon,label]:any)=><div key={label}><Icon size={20}/><b>{label}</b></div>)}</div></div>
   </section>
 
   <section id="how-it-works" className="lx-section"><div className="landing-wrap"><div className="lx-title"><h2>Dining made simple.</h2><p>Three steps to a smoother in-restaurant experience.</p></div>
@@ -65,6 +88,8 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
   <section id="your-brand" className="lx-section"><div className="landing-wrap lx-brand-grid"><div className="lx-brand-stage" aria-hidden="true"><div className="lx-plate lx-plate-back"/><div className="lx-plate lx-plate-mid"/><div className="brand-preview-card lx-brand-card"><div className="brand-preview-header"><span><Utensils size={26}/></span><div><b>Your restaurant</b><small>Custom customer menu</small></div></div><div className="brand-options"><div><span className="option-icon"><Store size={22}/></span><div><strong>Identity</strong><small>Restaurant name & logo</small></div><CircleCheck size={19}/></div><div><span className="option-icon"><Settings size={22}/></span><div><strong>Theme</strong><small>Choose your brand colour</small></div><div className="brand-swatches"><i/><i/><i/></div></div><div><span className="option-icon"><ScanLine size={22}/></span><div><strong>Table QR</strong><small>One link per table</small></div><CircleCheck size={19}/></div></div></div></div>
    <div className="lx-brand-copy"><h2>Your restaurant.<br/>Your identity.</h2><p>Set up your own restaurant workspace with your name, logo and brand colour. Manage your tables and team independently, all under one RestroView account.</p><a href={destination} className="lx-btn-navy">{user?"Manage your workspace":"Set up your workspace"}<ArrowRight size={18}/></a></div></div></section>
 
-  <section className="lx-end"><div className="landing-wrap"><div className="lx-end-inner"><div className="lx-end-copy"><h2>Ready for a smarter dining experience?</h2><p>Apply for restaurant access and create your first QR menu after approval.</p><a href={destination} className="lx-btn-gold">{user?"Go to dashboard":"Register your restaurant"}<ArrowRight size={18}/></a></div><div className="lx-end-art" aria-hidden="true"><div className="lx-rings"><i/><i/><i/></div><div className="lx-end-qr"><QrSvg value={DEMO_LINK}/></div></div></div></div></section>
+  {trial&&<TrialSection days={trial.days} features={trial.features} from={Number.isFinite(fromPrice)?fromPrice:0} cta={destination}/>}
+
+  <section className="lx-end"><div className="landing-wrap"><div className="lx-end-inner"><div className="lx-end-copy"><h2>Ready for a smarter dining experience?</h2><p>{trial?"Start free today. Your restaurant is live in minutes, with every feature for "+trialName+".":"Apply for restaurant access and create your first QR menu after approval."}</p><a href={destination} className="lx-btn-gold">{user?"Go to dashboard":trial?"Start my free "+(trialName==="1 month"?"month":"trial"):"Register your restaurant"}<ArrowRight size={18}/></a></div><div className="lx-end-art" aria-hidden="true"><div className="lx-rings"><i/><i/><i/></div><div className="lx-end-qr"><QrSvg value={DEMO_LINK}/></div></div></div></div></section>
   </main><MarketingFooter signedIn={!!user}/></div>
 }

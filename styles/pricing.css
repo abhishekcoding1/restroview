@@ -178,3 +178,35 @@ img.pricing-qr{image-rendering:auto;object-fit:contain;background:#fff;border:1p
 .checkout-txn{display:grid;gap:6px;font-size:13.5px;font-weight:700;color:#142d3e}
 .checkout-txn small{font-weight:500;color:#7a6a45}
 .checkout-txn input{min-height:44px}
+
+/* ---------- Free trial band ---------- */
+.trial-band{padding-top:6px;padding-bottom:26px}
+.trial-band-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr);gap:30px;align-items:center;padding:30px 34px;border-radius:26px;color:#fff;background:radial-gradient(ellipse 45% 120% at 0 0,#f4ae1f30,transparent 70%),radial-gradient(ellipse 40% 90% at 100% 100%,#26557a,transparent 70%),#0b2a43;box-shadow:0 30px 60px -30px #0b2a4399}
+.trial-band-badge{width:132px;height:132px;border-radius:50%;display:grid;place-content:center;text-align:center;background:conic-gradient(from 200deg,#f7c04a,#e69910,#f7c04a);color:#0b2a43;box-shadow:0 0 0 8px #f4ae1f22,inset 0 2px 0 #ffffff80;transform:rotate(-8deg)}
+.trial-band-badge b{font-size:50px;line-height:.9;font-weight:900;letter-spacing:-.04em}
+.trial-band-badge span{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.trial-band-badge em{font-style:normal;font-size:12px;font-weight:900;letter-spacing:.24em;margin-top:4px;padding:2px 8px;border-radius:6px;background:#0b2a43;color:#f4ae1f;justify-self:center}
+.trial-band-copy .pricing-kicker{background:#ffffff14;border-color:#ffffff26;color:#f7c04a;margin-bottom:12px}
+.trial-band-copy h2{font-size:clamp(26px,3vw,36px);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.trial-band-copy p{color:#c9d7e2;font-size:15px;line-height:1.6;margin-top:10px}
+.trial-band-mods{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.trial-band-mods li{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;padding:6px 10px;border-radius:999px;background:#ffffff12;border:1px solid #ffffff1f;color:#e7eef4}
+.trial-band-mods svg{color:#f7c04a}
+.trial-band-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;position:relative}
+.trial-band-steps li{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#ffffff0d;border:1px solid #ffffff1a}
+.trial-band-steps li>span{width:36px;height:36px;border-radius:11px;background:#f4ae1f;color:#0b2a43;display:grid;place-items:center;flex-shrink:0}
+.trial-band-steps b{display:block;font-size:14.5px}
+.trial-band-steps small{display:block;font-size:12.5px;color:#a9bccb;margin-top:1px}
+.trial-band-cta{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:18px;border-top:1px solid #ffffff1a}
+.trial-band-cta .plan-cta{min-width:240px;padding:0 22px}
+.trial-band-cta .plan-cta.ghost{background:#ffffff14;color:#fff}
+.trial-band-cta small{color:#a9bccb;font-size:13px}
+.trial-band-left{font-size:15px;color:#e7eef4}
+.trial-band-left b{font-size:22px;color:#f7c04a;margin-right:2px}
+.pricing-current.trial svg{color:#c98209}
+.pricing-current.ended{color:#8a3a2b}
+.pricing-current.ended svg{color:#b2402f}
+.addon-feature.qrdesign .addon-feature-art{background:radial-gradient(ellipse at 30% 20%,#f4ae1f40,transparent 60%),linear-gradient(160deg,#2a1d05,#0b2a43)}
+@media(max-width:1000px){.trial-band-card{grid-template-columns:auto minmax(0,1fr)}.trial-band-steps{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.trial-band-card{grid-template-columns:1fr;padding:26px 20px;gap:20px;text-align:center}.trial-band-badge{margin:0 auto;width:112px;height:112px}.trial-band-badge b{font-size:42px}.trial-band-mods{justify-content:center}.trial-band-steps{grid-template-columns:1fr;text-align:left}.trial-band-cta{justify-content:center}.trial-band-cta .plan-cta{width:100%;min-width:0}}
+.addon-trial-note{display:block;margin-top:8px;font-size:12.5px;color:#9c6008}

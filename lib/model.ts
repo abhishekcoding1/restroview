@@ -2,7 +2,64 @@
 import type { BillBreakdown, TaxConfig } from "./billing";
 
 /** `photo`: version of the uploaded food photo (served by /api/menu-image), empty when there is none. `emoji` is legacy. */
-export type MenuItem = { id: string; name: string; category: string; price: number; description: string; available: boolean; photo?: string; emoji?: string };
+export type MenuItem = {
+  id: string; name: string; category: string; price: number; description: string; available: boolean; photo?: string; emoji?: string;
+  /** What one plate uses, in each ingredient's recipe unit (g, ml or pcs). Never sent to guests. */
+  recipe?: RecipeLine[];
+};
+export type RecipeLine = { item: string; qty: number };
+
+/* ---------- inventory ---------- */
+
+/** Stock units. Recipes use the smaller unit: stock in kg, recipe in grams. `per`: recipe units in one stock unit. */
+export const UNITS = {
+  kg: { label: "kg", recipe: "g", per: 1000 },
+  g: { label: "g", recipe: "g", per: 1 },
+  L: { label: "litre", recipe: "ml", per: 1000 },
+  ml: { label: "ml", recipe: "ml", per: 1 },
+  pcs: { label: "pieces", recipe: "pcs", per: 1 },
+} as const;
+export type Unit = keyof typeof UNITS;
+export const UNIT_KEYS = Object.keys(UNITS) as Unit[];
+/** An ingredient in stock. `lowAt`: warn when stock falls to this level (in the stock unit). */
+export type InventoryItem = { id: string; name: string; unit: Unit; stock: number; lowAt: number; updated: number };
+export const stockState = (i: InventoryItem) => (i.stock <= 0 ? "Out" : i.lowAt > 0 && i.stock <= i.lowAt ? "Low" : "OK");
+/** How many more plates of a dish the stock allows; null when it has no recipe. */
+export function platesLeft(m: MenuItem, stock: InventoryItem[]): number | null {
+  const lines = (m.recipe ?? []).filter((r) => r.qty > 0);
+  if (!lines.length) return null;
+  let n = Infinity;
+  for (const r of lines) {
+    const i = stock.find((s) => s.id === r.item);
+    if (!i) continue;
+    n = Math.min(n, Math.floor((Math.max(0, i.stock) * UNITS[i.unit].per) / r.qty));
+  }
+  return n === Infinity ? null : n;
+}
+/** Stock each ingredient loses when these dishes are cooked, in stock units. */
+export function stockUsage(lines: { id: string; qty: number }[], menu: MenuItem[], stock: Pick<InventoryItem, "id" | "unit">[]) {
+  const used = new Map<string, number>();
+  for (const l of lines) {
+    for (const r of menu.find((m) => m.id === l.id)?.recipe ?? []) {
+      const i = stock.find((s) => s.id === r.item);
+      if (i && r.qty > 0) used.set(i.id, (used.get(i.id) ?? 0) + (r.qty * l.qty) / UNITS[i.unit].per);
+    }
+  }
+  return used;
+}
+
+/* ---------- table QR cards ---------- */
+
+export const QR_DESIGNS = {
+  classic: { name: "Classic", detail: "White card, clean and simple" },
+  bold: { name: "Bold", detail: "Full colour card, big table name" },
+  minimal: { name: "Minimal", detail: "Thin frame, coloured QR" },
+  elegant: { name: "Elegant", detail: "Dark card with a gold frame" },
+} as const;
+export type QrDesign = keyof typeof QR_DESIGNS;
+/** How the restaurant's table QR cards look (needs the QR card designs add-on to change). */
+export type QrStyle = { design: QrDesign; color: string; text: string };
+export const DEFAULT_QR_TEXT = "SCAN TO VIEW MENU & ORDER";
 export type Table = { id: string; name: string; seats: number; token: string };
 /** A team member. `own`: the owner created this login, so the owner may edit its name and email. */
 export type Staff = { id: string; name: string; email: string; role: string; own?: boolean; /** when they asked for a password reset; 0 if not */ resetAsked?: number };
@@ -24,17 +81,23 @@ export type Settings = {
   /** Legacy single tax percentage; superseded by `taxes` once the owner saves tax settings. */
   tax: number; taxes?: TaxConfig;
   rewardVisits: number; rewardDiscount: number; menu: MenuItem[]; tables: Table[];
+  /** Table QR card design; missing = classic in the restaurant's colour. */
+  qrStyle?: QrStyle;
 };
 
 export type Stats = { todayRevenue: number; todayBills: number; monthRevenue: number; monthBills: number };
 
 /* ---------- feature access (controlled by the Super Admin) ---------- */
 
-export const FEATURE_KEYS = ["ordering", "billing", "loyalty", "staff", "branding", "upi"] as const;
+export const FEATURE_KEYS = ["ordering", "billing", "loyalty", "staff", "branding", "inventory", "upi", "qrdesign"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 /** Modules that are never part of a plan: a restaurant gets them only by buying the add-on. */
-export const ADDON_ONLY: readonly FeatureKey[] = ["upi"];
+export const ADDON_ONLY: readonly FeatureKey[] = ["upi", "qrdesign"];
+/** Modules added after restaurants already existed: off unless switched on (older stored choices lack them). */
+const OFF_WHEN_MISSING: readonly FeatureKey[] = ["inventory"];
+/** The plan id of a restaurant on its free trial. */
+export const TRIAL_PLAN = "trial";
 /** Modules a plan can include. */
 export const PLAN_FEATURE_KEYS = FEATURE_KEYS.filter((k) => !ADDON_ONLY.includes(k));
 
@@ -44,7 +107,9 @@ export const FEATURE_INFO: Record<FeatureKey, { name: string; description: strin
   loyalty: { name: "Visit rewards", description: "Guests collect a stamp on every paid visit and unlock a discount.", requires: "billing" },
   staff: { name: "Staff accounts", description: "The owner can create logins for kitchen, waiters, cashiers and managers." },
   branding: { name: "Custom branding", description: "The restaurant's own logo and theme colour on the guest menu and QR codes." },
+  inventory: { name: "Inventory & recipes", description: "Keep ingredient stock, set what each dish uses, and stock goes down on its own as the kitchen cooks." },
   upi: { name: "UPI & QR payments", description: "Guests can also pay your UPI ID or scan your QR code from their bill; you or a manager confirm the payment. Sold separately as an add-on.", requires: "billing" },
+  qrdesign: { name: "QR card designs", description: "Pick a design, colour and line of text for your table QR cards and download them ready to print. Sold separately as an add-on." },
 };
 
 /** Core modules every restaurant always has. */
@@ -55,13 +120,18 @@ export const CORE_FEATURES = [
 ] as const;
 
 /** Everything a plan can include. Add-on-only modules stay off until bought. */
-export const ALL_FEATURES: Features = { ordering: true, billing: true, loyalty: true, staff: true, branding: true, upi: false };
+export const ALL_FEATURES: Features = { ordering: true, billing: true, loyalty: true, staff: true, branding: true, inventory: true, upi: false, qrdesign: false };
 
-/** Stored choices: a missing key means on. Add-on-only modules never come from here. */
-export function parseFeatures(raw?: string | null): Features {
+/**
+ * Stored choices: a missing key means on (except modules added later). Add-on-only modules never
+ * come from here, except on a free trial, which may include everything (`trial`).
+ */
+export function parseFeatures(raw?: string | null, trial = false): Features {
   let stored: Record<string, unknown> = {};
   try { stored = JSON.parse(raw || "{}") ?? {}; } catch { /* treat as all on */ }
-  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, !ADDON_ONLY.includes(k) && stored[k] !== false])) as Features;
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k,
+    ADDON_ONLY.includes(k) ? trial && stored[k] === true : OFF_WHEN_MISSING.includes(k) ? stored[k] === true : stored[k] !== false,
+  ])) as Features;
 }
 
 /** Choices with dependencies applied: billing needs ordering; rewards and UPI payments need billing. */
@@ -101,6 +171,10 @@ export type Shop = Settings & {
   features: Features;
   /** Active subscription plan name (owners only). */
   plan?: string;
+  /** When the free trial ends (owners only; 0 when not on a trial). */
+  trialEnds?: number;
+  /** Ingredients in stock (owner and managers, with Inventory & recipes). */
+  inventory?: InventoryItem[];
 };
 
 export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
@@ -112,13 +186,13 @@ export const STAFF_ROLES = ["Manager", "Kitchen", "Waiter", "Cashier"] as const;
  */
 export const ROLE_ACTIONS: Record<string, readonly string[]> = {
   // "confirm" = verifying a guest's payment. Only the owner and managers may do it.
-  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable", "confirm", "clearOrder", "clearServed", "sales"],
+  Manager: ["menu", "toggleMenu", "deleteMenu", "addTable", "removeTable", "confirm", "clearOrder", "clearServed", "sales", "stockSave", "stockAdjust", "stockDelete", "recipe"],
   Kitchen: ["toggleMenu"],
   Waiter: [],
   Cashier: [],
 };
 export const ROLE_INFO: Record<string, string> = {
-  Manager: "Runs the restaurant: menu, tables & QR codes, live orders, bills and sales.",
+  Manager: "Runs the restaurant: menu, inventory, tables & QR codes, live orders, bills and sales.",
   Kitchen: "Live orders, and marks dishes available or sold out.",
   Waiter: "Live orders and tables.",
   Cashier: "Live orders and bills.",
@@ -167,7 +241,7 @@ export const startOfMonthIST = (now = Date.now()) => {
 export const GUEST_ALERTS: Record<string, [string, string]> = {
   Preparing: ["Order accepted", "The kitchen is preparing order #."],
   Ready: ["Your order is ready", "Order # is ready and on its way to your table."],
-  Served: ["Order served", "Enjoy your meal! Please pay at the counter when you are done."],
+  Served: ["Food served · enjoy!", "No rush. When you are ready to leave, pay at the counter and tell them your table."],
 };
 /** Who is alerted about bills, and about food ready to take to the table. */
 export const BILL_ALERT_ROLES = ["Owner", "Manager", "Cashier"] as const;

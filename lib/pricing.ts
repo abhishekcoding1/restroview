@@ -42,9 +42,15 @@ export type Pricing = {
    * Super Admin. Online: Razorpay checkout that activates the plan automatically (needs API keys).
    */
   payment: { upi: string; name: string; note: string; online: boolean };
-  /** Plan every new restaurant starts on. Its features are switched on automatically. */
+  /** Plan every new restaurant starts on when there is no free trial. Its features are switched on automatically. */
   defaultPlan: string;
+  /** Free trial for new restaurants: on/off, its length and the modules it includes (add-ons too). */
+  trial: Trial;
 };
+
+export type Trial = { enabled: boolean; days: number; features: FeatureKey[] };
+/** "1 month" for 30 days, otherwise "14 days". */
+export const trialLabel = (days: number) => (days === 30 || days === 31 ? "1 month" : days % 7 === 0 && days <= 28 ? `${days / 7} week${days > 7 ? "s" : ""}` : `${days} days`);
 
 /** What an owner is buying: a plan, a single add-on module, or an extra service. */
 export type RequestKind = "plan" | "addon" | "service";
@@ -59,23 +65,31 @@ export type PlanRequest = {
   created_at: number; resolved_at: number; method: "upi" | "razorpay"; gateway_order?: string; gateway_payment?: string;
 };
 
+/** Table QR cards made by our designer, for owners who want more than the ready-made designs. */
+const QR_DESIGN_SERVICE: Service = {
+  id: "qr-design", name: "Custom QR card design", tagline: "Our designer creates table QR cards that match your restaurant.", price: 999,
+  includes: ["Design in your logo, colours & style", "Print-ready files for every table", "Two rounds of changes"], active: true,
+};
+
 export const DEFAULT_PRICING: Pricing = {
   published: false,
   plans: [
     { id: "starter", name: "Starter", tagline: "Digital menu and QR ordering for a small café.", monthly: 499, yearly: 4990, features: ["ordering", "billing", "branding"], extras: ["Unlimited menu items", "Your logo & colours on the menu"], popular: false, active: true },
     { id: "medium", name: "Medium", tagline: "Everything a busy restaurant needs to run the floor.", monthly: 999, yearly: 9990, features: ["ordering", "billing", "staff", "branding"], extras: ["Staff logins for kitchen & waiters", "Priority support"], popular: true, active: true },
-    { id: "premium", name: "Premium", tagline: "All modules, including visit rewards for regulars.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding"], extras: ["Visit rewards & loyalty", "Dedicated onboarding call"], popular: false, active: true },
+    { id: "premium", name: "Premium", tagline: "All modules, including visit rewards and inventory.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding", "inventory"], extras: ["Visit rewards & loyalty", "Inventory & recipes", "Dedicated onboarding call"], popular: false, active: true },
   ],
-  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149, upi: 199 },
+  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149, inventory: 299, upi: 199, qrdesign: 149 },
   services: [
     {
       id: "website", name: "Website development", tagline: "Your restaurant's own website, designed and launched by our team.", price: 4999,
       includes: ["Custom website with your menu & photos", "Branding: logo, colours & design", "SEO so guests find you on Google", "Domain, hosting & WhatsApp button set up"],
       active: true,
     },
+    QR_DESIGN_SERVICE,
   ],
   payment: { upi: "", name: "RestroView", note: "", online: false },
   defaultPlan: "",
+  trial: { enabled: true, days: 30, features: [...FEATURE_KEYS] },
 };
 
 const num = (v: unknown, max = 1_000_000) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 100) / 100) : 0; };
@@ -108,8 +122,12 @@ export function sanitizePricing(v: unknown): Pricing | string {
   const a = (p.addons ?? {}) as Record<string, unknown>;
   const addons: Pricing["addons"] = {};
   for (const k of FEATURE_KEYS) addons[k] = num(k in a ? a[k] : DEFAULT_PRICING.addons[k]);
+  // Pricing saved before the free trial existed: Premium gains Inventory & recipes, and the QR designer service is offered.
+  const legacy = p.trial === undefined && Array.isArray(p.plans);
+  if (legacy) for (const plan of plans) if (plan.id === "premium" && !plan.features.includes("inventory")) plan.features.push("inventory");
   // Pricing saved before services existed gets the default list.
-  const rawServices = Array.isArray(p.services) ? p.services.slice(0, 6) : DEFAULT_PRICING.services;
+  const rawServices = Array.isArray(p.services) ? [...p.services.slice(0, 6)] : DEFAULT_PRICING.services;
+  if (legacy && Array.isArray(p.services) && !rawServices.some((s) => (s as Service)?.id === QR_DESIGN_SERVICE.id)) rawServices.push(QR_DESIGN_SERVICE);
   const serviceIds = new Set<string>();
   const services: Service[] = [];
   for (const raw of rawServices) {
@@ -129,7 +147,12 @@ export function sanitizePricing(v: unknown): Pricing | string {
   if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) return "Enter a valid UPI ID, like restroview@okaxis.";
   const wanted = text(p.defaultPlan, 24);
   const defaultPlan = plans.some((x) => x.id === wanted) ? wanted : "";
-  const pricing: Pricing = { published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan };
+  const t = (p.trial && typeof p.trial === "object" ? p.trial : DEFAULT_PRICING.trial) as Record<string, unknown>;
+  const trial: Trial = {
+    enabled: t.enabled === true, days: Math.max(1, Math.min(90, Math.round(Number(t.days) || 30))),
+    features: FEATURE_KEYS.filter((k) => Array.isArray(t.features) && t.features.includes(k)),
+  };
+  const pricing: Pricing = { published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan, trial };
   if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
   return pricing;
 }
@@ -142,6 +165,10 @@ export function parsePricing(raw: string | null | undefined): Pricing {
 /** Feature switches that match a plan: what it includes is on, everything else is off. */
 export const planFeatures = (keys: readonly string[]): Features =>
   Object.fromEntries(FEATURE_KEYS.map((k) => [k, PLAN_FEATURE_KEYS.includes(k) && keys.includes(k)])) as Features;
+
+/** Feature switches for a free trial: may include add-on-only modules too. */
+export const trialFeatures = (keys: readonly string[]): Features =>
+  Object.fromEntries(FEATURE_KEYS.map((k) => [k, keys.includes(k)])) as Features;
 
 export const priceFor = (plan: Plan, cycle: "monthly" | "yearly") => (cycle === "yearly" ? plan.yearly : plan.monthly);
 export const yearlySaving = (plan: Plan) => (plan.yearly > 0 && plan.monthly > 0 ? Math.max(0, Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100)) : 0);

@@ -1,5 +1,5 @@
 import { clean, db, getUser, json, sameOrigin } from "@/lib/auth";
-import { isValidAccent, newShopAccess } from "@/lib/business-access";
+import { dayEndIndia, isValidAccent, newShopAccess } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
 import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/model";
 
@@ -9,7 +9,8 @@ const MAX_SETUP_TABLES = 50;
 
 /**
  * First-time restaurant setup, after the owner has created an account.
- * Creates the restaurant (pending approval) with its brand and starter tables.
+ * Creates the restaurant with its brand and starter tables: on the free trial (open straight away)
+ * when RestroView offers one, otherwise waiting for approval.
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ error: "Invalid request origin." }, 403);
@@ -33,13 +34,18 @@ export async function POST(req: Request) {
     const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats: 0, token: uid() }));
     const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };
     const shopId = uid();
-    const access = await newShopAccess();
+    const access = await newShopAccess(true);
+    const now = Date.now();
+    // The trial runs to the end of its last day, India time; today counts as day 1.
+    const trialEnd = access.trialDays ? dayEndIndia(new Date(now + 19800000 + (access.trialDays - 1) * 86400000).toISOString().slice(0, 10)) : 0;
     await db().batch([
       // Guarded insert: a second, concurrent submit creates nothing.
       db().prepare(
-        `INSERT INTO shops (id, owner_id, settings, logo, features, plan, created_at)
-         SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
-      ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, Date.now(), user.id),
+        `INSERT INTO shops (id, owner_id, settings, logo, features, plan, access_status, expiry_at, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
+      ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, trialEnd ? "active" : "pending", trialEnd, now, user.id),
+      ...(trialEnd ? [db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) SELECT ?, ?, 'free trial', ?, ?, ? WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?)")
+        .bind(uid(), shopId, now, `${access.trialDays}-day free trial started`, user.id, shopId)] : []),
       // All table links in one statement (D1 limits queries per request).
       db().prepare("INSERT INTO table_links (token, shop) SELECT value, ?1 FROM json_each(?2) WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?1)")
         .bind(shopId, JSON.stringify(tables.map((t) => t.token))),

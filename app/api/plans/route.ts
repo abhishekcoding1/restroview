@@ -1,5 +1,5 @@
 import { clean, db, getUser, json, sameOrigin, type User } from "@/lib/auth";
-import { featuresOf, loadPricing, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
+import { featuresOf, loadPricing, onTrial, parseAddons, parseSettings, platformQrUrl, stateOf, type ShopRow } from "@/lib/business-access";
 import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey } from "@/lib/model";
 import { activateRequest } from "@/lib/plans";
 import { priceFor, type PlanRequest, type Pricing, type RequestKind } from "@/lib/pricing";
@@ -21,7 +21,7 @@ async function ownerState(userId: string) {
       .map((r) => {
         const f = featuresOf(r);
         return {
-          id: r.id, name: parseSettings(r.settings).name, plan: r.plan, status: stateOf(r), expiryAt: r.expiry_at,
+          id: r.id, name: parseSettings(r.settings).name, plan: r.plan, status: stateOf(r), expiryAt: r.expiry_at, trial: onTrial(r),
           /** Modules this restaurant has now (plan + add-ons), and the add-ons bought separately. */
           features: FEATURE_KEYS.filter((k) => f[k]), addons: parseAddons(r.addons),
         };
@@ -82,8 +82,10 @@ async function chosen(pricing: Pricing, p: Record<string, unknown>, shopId: stri
     const key = clean(p.plan, 24) as FeatureKey;
     const price = FEATURE_KEYS.includes(key) ? pricing.addons[key] ?? 0 : 0;
     if (!price) return "This add-on is not sold separately.";
-    const shop = await db().prepare("SELECT features, addons FROM shops WHERE id = ?").bind(shopId).first<Pick<ShopRow, "features" | "addons">>();
-    if (shop && featuresOf(shop)[key]) return `${FEATURE_INFO[key].name} is already switched on for this restaurant.`;
+    const shop = await db().prepare("SELECT features, addons, plan FROM shops WHERE id = ?").bind(shopId).first<Pick<ShopRow, "features" | "addons" | "plan">>();
+    // On the free trial everything may be on already: buying an add-on keeps it after the trial.
+    const owned = shop && (onTrial(shop) ? parseAddons(shop.addons).includes(key) : featuresOf(shop)[key]);
+    if (owned) return `${FEATURE_INFO[key].name} is already switched on for this restaurant.`;
     const req = FEATURE_INFO[key].requires;
     if (shop && req && !featuresOf(shop)[req]) return `${FEATURE_INFO[key].name} needs ${FEATURE_INFO[req].name}. Choose a plan that includes it first.`;
     return { ...base, kind: "addon", plan_id: key, plan_name: FEATURE_INFO[key].name, cycle: "monthly", amount: Math.round(price * 100), features: JSON.stringify([key]) };

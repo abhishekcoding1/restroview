@@ -6,7 +6,10 @@ import {
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/business-access";
 import { isValidImage } from "@/lib/images";
-import { BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, SALES_RANGES, type SalesRange, STAFF_ROLES, uid, type Features, type MenuItem, type Order, type Settings, type Table } from "@/lib/model";
+import {
+  BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, DEFAULT_QR_TEXT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, QR_DESIGNS, SALES_RANGES, type SalesRange,
+  STAFF_ROLES, stockUsage, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
+} from "@/lib/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing";
 import { pushGuests, pushStaff } from "@/lib/push";
 
@@ -90,7 +93,9 @@ async function publicView(row: ShopRow, s: Settings, table: Table, session: stri
     address: s.address, phone: s.phone, taxes: taxConfigOf(s),
     // Guests pay at the counter. With the UPI & QR payments add-on they may also pay the restaurant's UPI directly.
     upi: f.upi ? s.upi : "", payQr: f.upi ? payQrUrl(row) : "",
-    rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount, menu: s.menu.filter((m) => m.available),
+    rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount,
+    // Recipes are the restaurant's own business: guests get the menu without them.
+    menu: s.menu.filter((m) => m.available).map(({ recipe: _recipe, ...m }) => m),
     features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty, upi: f.upi && !!(s.upi || row.has_pay_qr) }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
   };
@@ -226,8 +231,10 @@ async function staffAction(p: Record<string, unknown>, user: User) {
   if (p.action === "status") {
     need(features.ordering, "Ordering");
     if (!ORDER_STATUSES.includes(p.status as never)) fail("Invalid order status.");
-    const changed = await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ? AND status <> ? RETURNING table_id, session")
-      .bind(p.status, id, row.id, p.status).first<{ table_id: string; session: string }>();
+    const changed = await db().prepare("UPDATE orders SET status = ? WHERE id = ? AND shop = ? AND status <> ? RETURNING table_id, session, items, stock_used")
+      .bind(p.status, id, row.id, p.status).first<{ table_id: string; session: string; items: string; stock_used: number }>();
+    // Once the kitchen takes the order on, its dishes' ingredients come off stock (once per order).
+    if (changed && features.inventory && p.status !== "New" && !changed.stock_used) await takeStock(row, id, changed.items);
     if (changed) {
       const s = parseSettings(row.settings), t = s.tables.find((x) => x.id === changed.table_id), msg = GUEST_ALERTS[String(p.status)];
       if (msg && t) pushGuests(row.id, changed.session, { title: msg[0] + " · " + s.name, body: msg[1].replace("#", "#" + short(id)), tag: "order-" + id, url: guestUrl(t.token) });
@@ -369,6 +376,7 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
           id: before?.id ?? uid(), name, category: clean(p.category, 40) || "Other", price: Math.round(price * 100) / 100,
           description: clean(p.description, 200), available: before ? before.available : p.available !== false,
           photo: photo === undefined ? before?.photo ?? "" : photo ? uid().slice(0, 10) : "",
+          ...(before?.recipe?.length ? { recipe: before.recipe } : {}),
         };
         if (before) s.menu[i] = item;
         else if (s.menu.length >= 500) fail("You can add up to 500 menu items.");
@@ -475,6 +483,84 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       return { notice: "Request dismissed" };
     }
 
+    case "stockSave": {
+      // Add an ingredient, or edit its name, unit, alert level and (optionally) the stock counted now.
+      need(features.inventory, "Inventory & recipes");
+      const name = clean(p.name, 40), unit = String(p.unit) as Unit;
+      if (!name) fail("Enter the ingredient's name.");
+      if (!UNIT_KEYS.includes(unit)) fail("Choose a unit.");
+      const lowAt = num(p.lowAt, 0, 1_000_000, 0), stock = p.stock === undefined || p.stock === "" ? null : num(p.stock, 0, 1_000_000, 0);
+      const clash = await db().prepare("SELECT id FROM inventory WHERE shop = ? AND lower(name) = lower(?) AND id <> ?").bind(row.id, name, id).first();
+      if (clash) fail(`${name} is already in your stock list.`);
+      const now = Date.now();
+      if (id) {
+        const res = await db().prepare("UPDATE inventory SET name = ?, unit = ?, low_at = ?, stock = COALESCE(?, stock), updated_at = ? WHERE id = ? AND shop = ?")
+          .bind(name, unit, lowAt, stock, now, id, row.id).run();
+        if (!res.meta.changes) fail("This ingredient no longer exists.");
+        return { notice: `${name} saved` };
+      }
+      const count = await db().prepare("SELECT COUNT(*) AS n FROM inventory WHERE shop = ?").bind(row.id).first<{ n: number }>();
+      if ((count?.n ?? 0) >= 300) fail("You can keep up to 300 ingredients.");
+      await db().prepare("INSERT INTO inventory (id, shop, name, unit, stock, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(uid(), row.id, name, unit, stock ?? 0, lowAt, now).run();
+      return { notice: `${name} added to stock` };
+    }
+
+    case "stockAdjust": {
+      // Stock bought (+) or wasted (−), or a fresh count ("set").
+      need(features.inventory, "Inventory & recipes");
+      const amount = num(p.amount, -1_000_000, 1_000_000, 0);
+      const set = p.mode === "set";
+      if (!set && !amount) fail("Enter how much to add or remove.");
+      if (set && amount < 0) fail("Stock cannot be below zero.");
+      const res = await db().prepare(`UPDATE inventory SET stock = ${set ? "?" : "MAX(0, stock + ?)"}, updated_at = ? WHERE id = ? AND shop = ? RETURNING name`)
+        .bind(amount, Date.now(), id, row.id).first<{ name: string }>();
+      if (!res) fail("This ingredient no longer exists.");
+      return { notice: set ? `${res!.name} stock updated` : amount > 0 ? `Added to ${res!.name}` : `Removed from ${res!.name}` };
+    }
+
+    case "stockDelete":
+      need(features.inventory, "Inventory & recipes");
+      // The ingredient also leaves every recipe that used it.
+      return editSettings(row.id, (s) => {
+        for (const m of s.menu) if (m.recipe) m.recipe = m.recipe.filter((r) => r.item !== id);
+        return { after: [db().prepare("DELETE FROM inventory WHERE id = ? AND shop = ?").bind(id, row.id)], result: { notice: "Ingredient removed" } };
+      });
+
+    case "recipe": {
+      // What one plate of a dish uses, in the recipe unit of each ingredient (g, ml or pcs).
+      need(features.inventory, "Inventory & recipes");
+      const raw = Array.isArray(p.recipe) ? p.recipe.slice(0, 25) : [];
+      const stock = (await db().prepare("SELECT id FROM inventory WHERE shop = ?").bind(row.id).all<{ id: string }>()).results.map((r) => r.id);
+      const lines: RecipeLine[] = [];
+      for (const r of raw as { item?: unknown; qty?: unknown }[]) {
+        const item = clean(r.item, 40), qty = Math.round(num(r.qty, 0, 100_000, 0) * 100) / 100;
+        if (!item && !qty) continue;
+        if (!stock.includes(item)) fail("Choose an ingredient from your stock list.");
+        if (qty <= 0) fail("Enter how much of each ingredient one plate uses.");
+        if (lines.some((l) => l.item === item)) fail("Each ingredient can appear once in a recipe.");
+        lines.push({ item, qty });
+      }
+      return editSettings(row.id, (s) => {
+        const m = s.menu.find((x) => x.id === id) ?? fail("This dish no longer exists.");
+        if (lines.length) m.recipe = lines; else delete m.recipe;
+        return { result: { notice: lines.length ? `Recipe saved for ${m.name}` : `Recipe removed from ${m.name}` } };
+      });
+    }
+
+    case "qrStyle": {
+      // Table QR card design (QR card designs add-on).
+      need(features.qrdesign, "QR card designs");
+      const design = String(p.design) as QrDesign;
+      if (!(design in QR_DESIGNS)) fail("Choose a design.");
+      if (!isValidAccent(p.color)) fail("Choose a colour.");
+      const text = clean(p.text, 40) || DEFAULT_QR_TEXT;
+      return editSettings(row.id, (s) => {
+        s.qrStyle = { design, color: String(p.color), text };
+        return { result: { notice: "QR card design saved" } };
+      });
+    }
+
     case "redeem": {
       const s = parseSettings(row.settings);
       const res = await db().prepare("UPDATE loyalty SET stamps = stamps - ? WHERE shop = ? AND customer = ? AND stamps >= ?")
@@ -486,6 +572,20 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
     default:
       fail("Unknown action.");
   }
+}
+
+/** Takes one order's ingredients off stock, guarded so it happens only once even if two taps race. */
+async function takeStock(row: ShopRow, orderId: string, items: string) {
+  const s = parseSettings(row.settings);
+  let lines: { id: string; qty: number }[] = [];
+  try { lines = JSON.parse(items); } catch { return; }
+  const stock = (await db().prepare("SELECT id, unit FROM inventory WHERE shop = ?").bind(row.id).all<{ id: string; unit: Unit }>()).results;
+  const used = stockUsage(lines, s.menu, stock);
+  const open = "EXISTS (SELECT 1 FROM orders WHERE id = ? AND stock_used = 0)", now = Date.now();
+  await db().batch([
+    ...[...used].map(([item, qty]) => db().prepare(`UPDATE inventory SET stock = MAX(0, stock - ?), updated_at = ? WHERE id = ? AND shop = ? AND ${open}`).bind(qty, now, item, row.id, orderId)),
+    db().prepare("UPDATE orders SET stock_used = 1 WHERE id = ? AND stock_used = 0").bind(orderId),
+  ]);
 }
 
 /* ---------- handlers ---------- */
