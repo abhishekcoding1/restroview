@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Check, CheckCircle2, Grid2X2, MapPin, Minus, Palette, Phone, Plus, QrCode, Rocket, ShieldCheck, Store, Utensils,
+  ArrowLeft, ArrowRight, Check, CheckCircle2, Grid2X2, MapPin, Palette, Phone, Plus, Rocket, ShieldCheck, Store, Utensils,
 } from "lucide-react";
 import { BrandIcon, BrandLoader, Wordmark } from "@/components/brand/brand-mark";
 import { LogoPicker, ThemePicker } from "@/components/brand/brand-inputs";
@@ -11,25 +11,21 @@ import { DEFAULT_ACCENT, themeName } from "@/lib/core/model";
 const STEPS = [
   { title: "Restaurant", hint: "Name, address & contact", icon: Store },
   { title: "Brand", hint: "Logo & theme colour", icon: Palette },
-  { title: "Tables", hint: "QR codes for your tables", icon: QrCode },
   { title: "Launch", hint: "Review & open dashboard", icon: Rocket },
 ] as const;
 
-const TABLE_PRESETS = [4, 8, 12, 20];
-const MAX_TABLES = 50;
 const SAMPLE_MENU = [["🍕", "Margherita pizza", "₹249"], ["🍔", "Classic burger", "₹149"], ["☕", "Cold coffee", "₹119"]] as const;
 
 const initials = (name: string) => name.split(" ").filter(Boolean).map((s) => s[0]).slice(0, 2).join("").toUpperCase() || "R";
 const validPhone = (v: string) => /^[0-9+\-\s]{10,20}$/.test(v.trim());
 
-export default function SetupWizard({ name, email, phone, trialDays = 0 }: { name: string; email: string; phone: string; /** Free trial length; 0 = waits for approval. */ trialDays?: number }) {
+export default function SetupWizard({ name, email, phone, trialDays = 0, tables }: { name: string; email: string; phone: string; /** Free trial length; 0 = waits for approval. */ trialDays?: number; /** Table QR codes the plan gives; they are created for the owner. */ tables: number }) {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ restaurant: "", address: "", phone, logo: "", accent: DEFAULT_ACCENT as string, tables: 8 });
+  const [form, setForm] = useState({ restaurant: "", address: "", phone, logo: "", accent: DEFAULT_ACCENT as string });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const first = name.split(" ")[0] || "there";
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(""); };
-  const tableCount = (n: number) => set("tables", Math.max(0, Math.min(MAX_TABLES, n)));
 
   function check(s: number) {
     if (s === 0) {
@@ -78,7 +74,7 @@ export default function SetupWizard({ name, email, phone, trialDays = 0 }: { nam
         <aside className="setup-rail">
           <p className="setup-kicker">ACCOUNT CREATED <CheckCircle2 size={15} /></p>
           <h2>Hi {first}, let&apos;s get your restaurant live.</h2>
-          <p className="setup-rail-sub">Four quick steps — about two minutes. You can change everything later from Settings.</p>
+          <p className="setup-rail-sub">Three quick steps, about two minutes. You can change everything later from Settings.</p>
           <ol className="setup-steps">
             {STEPS.map((s, i) => {
               const Icon = s.icon;
@@ -139,42 +135,17 @@ export default function SetupWizard({ name, email, phone, trialDays = 0 }: { nam
 
           {step === 2 && (
             <div className="setup-pane" key="s2">
-              <h1>How many tables do you have?</h1>
-              <p className="setup-sub">We&apos;ll create a unique QR code for each table. You can add, rename or remove tables anytime.</p>
-              <div className="setup-counter">
-                <button type="button" onClick={() => tableCount(form.tables - 1)} aria-label="Fewer tables" disabled={form.tables <= 0}><Minus size={22} /></button>
-                <div><b>{form.tables}</b><span>{form.tables === 1 ? "table" : "tables"}</span></div>
-                <button type="button" onClick={() => tableCount(form.tables + 1)} aria-label="More tables" disabled={form.tables >= MAX_TABLES}><Plus size={22} /></button>
-              </div>
-              <div className="setup-chips" role="group" aria-label="Quick pick">
-                {TABLE_PRESETS.map((n) => <button type="button" key={n} className={form.tables === n ? "on" : ""} onClick={() => tableCount(n)}>{n} tables</button>)}
-                <button type="button" className={form.tables === 0 ? "on" : ""} onClick={() => tableCount(0)}>I&apos;ll add later</button>
-              </div>
-              {form.tables > 0 && (
-                <>
-                  <div className="setup-tables" aria-hidden="true">
-                    {Array.from({ length: form.tables }, (_, i) => (
-                      <span key={i} style={{ animationDelay: `${Math.min(i, 24) * 18}ms` }}><QrCode size={15} />T{String(i + 1).padStart(2, "0")}</span>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="setup-pane" key="s3">
               <h1>You&apos;re all set to launch</h1>
               <p className="setup-sub">Check the details below, then open your dashboard.</p>
               <div className="setup-review">
                 <div><span className="setup-review-icon"><Store size={18} /></span><div><small>Restaurant</small><b>{shownName}</b><p>{form.address} · {form.phone}</p></div><button type="button" onClick={() => go(0)}>Edit</button></div>
                 <div><span className="setup-review-icon" style={{ background: form.accent }}>{form.logo ? <img src={form.logo} alt="" /> : <Palette size={18} />}</span><div><small>Brand</small><b>{themeName(form.accent)} theme</b><p>{form.logo ? "Logo uploaded" : "No logo yet — initials will be used"}</p></div><button type="button" onClick={() => go(1)}>Edit</button></div>
-                <div><span className="setup-review-icon"><Grid2X2 size={18} /></span><div><small>Tables</small><b>{form.tables ? `${form.tables} ${form.tables === 1 ? "table" : "tables"}` : "No tables yet"}</b><p>{form.tables ? "A QR code will be ready for each one" : "Add tables anytime from your dashboard"}</p></div><button type="button" onClick={() => go(2)}>Edit</button></div>
+                <div><span className="setup-review-icon"><Grid2X2 size={18} /></span><div><small>Tables</small><b>{tables} {tables === 1 ? "table" : "tables"} with QR codes</b><p>{trialDays ? "Ready for you. Add more anytime from Tables & QR codes." : "Included in your plan, ready for you."}</p></div></div>
               </div>
               <div className="setup-next">
                 <h3>What happens next</h3>
                 <ol>
-                  <li><b>Your dashboard opens right away</b><span>Add your menu, tables and staff.</span></li>
+                  <li><b>Your dashboard opens right away</b><span>Add your menu and staff.</span></li>
                   <li><b>Print your table QR codes</b><span>Download them from Tables &amp; QR codes.</span></li>
                   {trialDays
                     ? <li><b>Your {trialDays === 30 || trialDays === 31 ? "free month" : `${trialDays}-day free trial`} starts now</b><span>Guests can scan and order straight away, with every feature on. <ShieldCheck size={13} /></span></li>
@@ -187,7 +158,7 @@ export default function SetupWizard({ name, email, phone, trialDays = 0 }: { nam
           {error && <p className="error setup-error" role="alert">{error}</p>}
 
           <div className="setup-actions">
-            {step > 0 ? <button type="button" className="secondary setup-back" onClick={() => go(step - 1)} disabled={busy}><ArrowLeft size={17} /> Back</button> : <span />}
+            {step > 0 ? <button type="button" className="secondary setup-back" onClick={() => go(step - 1)} disabled={busy}><ArrowLeft size={17} /> Back</button> : <span aria-hidden="true" />}
             {step < STEPS.length - 1
               ? <button type="button" className="setup-continue" onClick={() => go(step + 1)}>{step === 1 && !form.logo ? "Skip logo & continue" : "Continue"} <ArrowRight size={17} /></button>
               : <button type="button" className="setup-continue launch" onClick={launch} disabled={busy}><Rocket size={17} /> {busy ? "Setting up…" : "Open my dashboard"}</button>}
@@ -220,7 +191,7 @@ export default function SetupWizard({ name, email, phone, trialDays = 0 }: { nam
         <div className="setup-overlay" role="status">
           <BrandLoader size={92} label="Setting up your restaurant" />
           <h2>Setting up {shownName}…</h2>
-          <p>Creating your workspace{form.tables ? ` and ${form.tables} table QR codes` : ""}.</p>
+          <p>Creating your workspace and {tables} table QR codes.</p>
         </div>
       )}
     </div>

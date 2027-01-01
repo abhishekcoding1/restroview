@@ -1,16 +1,14 @@
 import { clean, db, getUser, json, sameOrigin } from "@/lib/account/auth";
-import { dayEndIndia, isValidAccent, newShopAccess } from "@/lib/account/business-access";
+import { dayEndIndia, isValidAccent, newShopAccess, startTables } from "@/lib/account/business-access";
 import { FREE_FOREVER } from "@/lib/billing/pricing";
 import { isValidImage } from "@/lib/core/images";
 import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/core/model";
 
 export const dynamic = "force-dynamic";
 
-const MAX_SETUP_TABLES = 50;
-
 /**
  * First-time restaurant setup, after the owner has created an account.
- * Creates the restaurant with its brand and starter tables: on the free trial (open straight away)
+ * Creates the restaurant with its brand and the tables its plan gives: on the free trial (open straight away)
  * when RestroView offers one, otherwise waiting for approval.
  */
 export async function POST(req: Request) {
@@ -27,13 +25,12 @@ export async function POST(req: Request) {
     const accent = isValidAccent(p.accent) ? String(p.accent) : DEFAULT_ACCENT;
     const logo = typeof p.logo === "string" ? p.logo : "";
     if (logo && !isValidImage(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
-    const wanted = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
 
     const already = await db().prepare("SELECT 1 FROM shops WHERE owner_id = ?").bind(user.id).first();
     if (already) return json({ redirect: "/dashboard" }, 200);
     const access = await newShopAccess(true);
-    // A plan with a table limit (the free plan) starts with at most that many tables.
-    const count = access.maxTables ? Math.min(wanted, access.maxTables) : wanted;
+    // The owner does not pick a number: the plan decides (see startTables).
+    const count = startTables(access.maxTables);
 
     const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats: 0, token: uid() }));
     const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };

@@ -281,6 +281,10 @@ export async function newShopAccess(first = false): Promise<{ plan: string; feat
     : { plan: "", features: await defaultFeatures(), trialDays: 0, free: false, maxTables: 0 };
 }
 
+/** Tables a new restaurant starts with: all its plan allows, or 4 on a plan without a limit (more can be added from Tables). */
+export const STARTER_TABLES = 4;
+export const startTables = (maxTables: number) => (maxTables > 0 ? Math.min(maxTables, 50) : STARTER_TABLES);
+
 type StockRow = { id: string; name: string; unit: string; stock: number; low_at: number; updated_at: number };
 export const toStock = (r: StockRow): InventoryItem => ({
   id: r.id, name: r.name, unit: (UNIT_KEYS.includes(r.unit as Unit) ? r.unit : "pcs") as Unit,
