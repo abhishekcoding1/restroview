@@ -281,14 +281,11 @@ export default function PricingView({ published, plans, addons, services, trial,
               {cta(p)}
               <ul className="plan-list">
                 <li className="tables"><Grid2X2 size={16} />{p.maxTables ? `${p.maxTables} tables with QR codes` : "Unlimited tables"}</li>
-                {/* Only what the plan has: a bigger plan names the one below it, then what it adds. The compare table shows the rest. */}
-                {(() => {
-                  const prev = plans[plans.indexOf(p) - 1], base = prev && prev.features.length && prev.features.every((k) => p.features.includes(k)) ? prev : null;
-                  return <>
-                    {base && <li className="base"><Check size={16} strokeWidth={3} />Everything in {base.name}, plus:</li>}
-                    {PLAN_FEATURE_KEYS.filter((k) => p.features.includes(k) && !base?.features.includes(k)).map((k) => <li key={k}><Check size={16} strokeWidth={3} />{FEATURE_INFO[k].name}</li>)}
-                  </>;
-                })()}
+                {/* Every module, so owners see what a plan has and what it lacks: missing ones stay listed, greyed out. */}
+                {PLAN_FEATURE_KEYS.map((k) => {
+                  const on = p.features.includes(k);
+                  return <li key={k} className={on ? "" : "off"}>{on ? <Check size={16} strokeWidth={3} /> : <Minus size={16} />}{FEATURE_INFO[k].name}</li>;
+                })}
                 {p.extras.map((x) => <li key={x} className="extra"><Sparkles size={15} />{x}</li>)}
               </ul>
             </article>

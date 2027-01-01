@@ -40,8 +40,8 @@
 .plan-list li{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600}
 .plan-list li svg{flex-shrink:0;color:#2a9d62}
 .plan-card.popular .plan-list li svg{color:var(--rv-gold)}
-.plan-list li.base{font-weight:750;color:#132d40}
-.plan-card.popular .plan-list li.base{color:#fff}
+.plan-list li.off{color:#a3b0bb;font-weight:500}.plan-list li.off svg{color:#c4cdd4}
+.plan-card.popular .plan-list li.off{color:#7f99ab}.plan-card.popular .plan-list li.off svg{color:#5d7b90}
 .plan-list li.extra svg{color:var(--rv-gold-deep)}
 .pricing-core-note{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:#5d7181;padding-top:14px}
 .pricing-core-note svg{color:#2a9d62}
