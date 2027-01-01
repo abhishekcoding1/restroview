@@ -13,7 +13,7 @@ const SITE_ID = `${SITE_URL}/#website`;
 const APP_ID = `${SITE_URL}/#software`;
 
 const place = (name: string): Thing =>
-  name === "India" ? { "@type": "Country", name } : name === "Punjab" ? { "@type": "State", name, containedInPlace: { "@type": "Country", name: "India" } } : { "@type": "City", name, containedInPlace: { "@type": "State", name: "Punjab" } };
+  name === "India" ? { "@type": "Country", name } : { "@type": "City", name, containedInPlace: { "@type": "State", name: "Punjab" } };
 
 export function organizationSchema(): Thing {
   const h = SITE.home;
@@ -80,7 +80,7 @@ export function localServiceSchema(l: Location): Thing {
     description: l.description,
     url: absoluteUrl("/" + l.slug),
     provider: { "@id": ORG_ID },
-    areaServed: [place(l.place), ...l.nearby.map(place)],
+    areaServed: place(l.place),
   };
 }
 

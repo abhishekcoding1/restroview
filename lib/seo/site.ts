@@ -25,7 +25,7 @@ export const SITE = {
   /** Public profile links (Instagram, Facebook, YouTube, Google Business). Add them when they exist. */
   sameAs: [] as string[],
   /** Places we focus on, most important first. */
-  areas: ["Batala", "Amritsar", "Gurdaspur", "Punjab", "India"],
+  areas: ["Batala", "Amritsar", "Gurdaspur", "India"],
 } as const;
 
 /** Phrases restaurant owners search for, local first. Used for keywords meta and to guide page copy. */
@@ -36,7 +36,8 @@ export const KEYWORDS = [
   "restaurant software Amritsar",
   "QR code menu Amritsar",
   "restaurant billing software Amritsar",
-  "restaurant POS Punjab",
+  "restaurant software Gurdaspur",
+  "QR menu Gurdaspur",
   "QR menu ordering system India",
   "restaurant management software India",
   "digital menu for restaurant",

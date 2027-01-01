@@ -34,7 +34,7 @@ export function homeFaqs(trialName: string | null, from: number, free: FreePlan 
     { q: "What is RestroView?", a: "RestroView is restaurant software for QR menus, table ordering, kitchen orders, billing, staff, inventory and visit rewards, all in one dashboard. It runs in the browser on any phone, tablet or laptop." },
     { q: "Do guests need to download an app?", a: "No. Guests scan the QR code on their table with their phone camera and the menu opens in the browser. They order from there." },
     { q: "How much does RestroView cost?", a: `${trialName ? `The first ${trialName === "1 month" ? "month" : trialName} is free with every feature. ` : ""}${free ? `The ${free.name} plan stays free for ${tablesOf(free)}. ` : ""}${from ? `Paid plans start at ₹${from.toLocaleString("en-IN")} a month.` : "After that you pick a simple monthly plan."} There is no setup fee and no commission on your bills.` },
-    { q: "Which cities do you serve?", a: "RestroView works for restaurants anywhere in India. We focus on Batala and Amritsar, and on restaurants, cafés and dhabas across Punjab." },
+    { q: "Which cities do you serve?", a: "RestroView works for restaurants anywhere in India. We focus on restaurants, cafés and dhabas in Batala, Amritsar and Gurdaspur." },
     { q: "How do guests pay their bill?", a: "At your counter, as they always have. You or a manager mark the bill paid. With Premium or the UPI & QR add-on, guests can also pay your UPI ID or QR from their phone, straight to your bank." },
   ];
 }

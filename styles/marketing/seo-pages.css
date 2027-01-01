@@ -1,4 +1,4 @@
-/* The Batala / Amritsar / Punjab pages. Uses the .lx tokens from landing-3d.css. FAQ styles: styles/base/faq.css. */
+/* The Batala / Amritsar / Gurdaspur pages. Uses the .lx tokens from landing-3d.css. FAQ styles: styles/base/faq.css. */
 @keyframes loc-ping{0%{opacity:.9;transform:scale(.85)}70%,100%{opacity:0;transform:scale(1.25)}}
 
 /* ---------- Location pages ---------- */
@@ -16,23 +16,23 @@
 .loc-rings i{position:absolute;left:-170px;top:-170px;width:340px;height:340px;border-radius:50%;border:1px solid #f4ae1f2e;animation:loc-ring 6s var(--ease) infinite}
 .loc-rings i:nth-child(2){animation-delay:2s}.loc-rings i:nth-child(3){animation-delay:4s}
 @keyframes loc-ring{0%{transform:scale(.45);opacity:0}30%{opacity:1}100%{transform:scale(1.25);opacity:0}}
-.loc-card{position:absolute;left:50%;top:50%;width:212px;margin:-160px 0 0 -106px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 18px 16px;background:#fff;border-radius:22px;box-shadow:0 50px 80px -30px #000000c0,0 0 0 1px #ffffff;transform:rotateY(-14deg) rotateX(6deg);animation:loc-float 7s ease-in-out infinite}
+.loc-card{position:absolute;left:50%;top:50%;width:212px;margin:-160px 0 0 -106px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 18px 16px;background:#fff;border-radius:22px;box-shadow:0 24px 44px -28px #00000070,0 0 0 1px #ffffff;transform:rotateY(-14deg) rotateX(6deg);animation:loc-float 7s ease-in-out infinite}
 @keyframes loc-float{50%{transform:rotateY(-10deg) rotateX(3deg) translateY(-10px)}}
 .loc-card-top{font-size:11px;font-weight:750;color:#fff;background:var(--navy);border-radius:20px;padding:4px 12px}
 .loc-card-qr{position:relative;width:150px;overflow:hidden;border-radius:10px}
 .loc-card-qr svg{display:block;width:100%;height:auto}
 .loc-card b{font-size:13px;font-weight:800;color:var(--deep);letter-spacing:.02em}
 .loc-card small{font-size:11.5px;color:var(--gold-ink);font-weight:700;margin-top:-6px}
-.loc-pin{position:absolute;left:2%;top:14%;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;background:#fff;color:#142e40;border-radius:16px;box-shadow:0 30px 50px -20px #000000b0;animation:loc-drop 1s var(--ease) both .2s}
+.loc-pin{position:absolute;left:2%;top:14%;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;background:#fff;color:#142e40;border-radius:16px;box-shadow:0 16px 30px -18px #00000070;animation:loc-drop 1s var(--ease) both .2s}
 .loc-pin>span{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--gold);color:var(--deep)}
 .loc-pin b{display:block;font-size:15px;font-weight:800;line-height:1.1}.loc-pin small{font-size:11.5px;color:var(--slate)}
 @keyframes loc-drop{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
-.loc-toast{position:absolute;right:0;bottom:12%;display:flex;align-items:center;gap:10px;padding:11px 15px 11px 11px;background:var(--night);border:1px solid #ffffff1f;color:#fff;border-radius:15px;box-shadow:0 30px 50px -18px #000000b0;animation:loc-drop 1s var(--ease) both .7s}
+.loc-toast{position:absolute;right:0;bottom:12%;display:flex;align-items:center;gap:10px;padding:11px 15px 11px 11px;background:var(--night);border:1px solid #ffffff1f;color:#fff;border-radius:15px;box-shadow:0 14px 30px -18px #00000070;animation:loc-drop 1s var(--ease) both .7s}
 .loc-toast>span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f4ae1f26;color:var(--gold)}
 .loc-toast b{display:block;font-size:13px}.loc-toast small{font-size:11.5px;color:#a9bccb}
 
 .loc-story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.loc-story-grid article{background:#fff;border:1px solid var(--line);border-radius:24px;padding:30px 28px;box-shadow:0 30px 60px -44px #0b2a4370}
+.loc-story-grid article{background:#fff;border:1px solid var(--line);border-radius:24px;padding:30px 28px;box-shadow:0 1px 2px #0b2a430a}
 .loc-no{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--deep);color:var(--gold);font-weight:800;font-size:14px}
 .loc-story-grid h3{font-size:20px;font-weight:750;letter-spacing:-.02em;color:var(--deep);margin:18px 0 10px}
 .loc-story-grid p{font-size:15.5px;line-height:1.7;color:var(--slate)}
@@ -52,15 +52,6 @@
 .loc-steps li>span{flex-shrink:0;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--deep);color:var(--gold)}
 .loc-steps b{font-size:17px;color:var(--deep)}.loc-steps p{font-size:15px;color:var(--slate);margin-top:4px;line-height:1.55}
 
-.loc-areas{padding:0 0 72px}
-.loc-areas h2{font-size:20px;font-weight:750;color:var(--deep);margin:28px 0 14px;text-align:center}
-.loc-chips{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.loc-chips li,.loc-chips a{display:inline-flex;align-items:center;gap:6px}
-.loc-chips li{padding:9px 15px;border-radius:30px;background:#fff;border:1px solid var(--line);font-size:14.5px;font-weight:600;color:#2a4558}
-.loc-chips li svg{color:var(--gold-3)}
-.loc-chips li:has(a){padding:0;border-color:#f4ae1f88;background:#fff8ea}
-.loc-chips a{padding:9px 15px;color:var(--deep);text-decoration:none}
-.loc-chips a:hover{color:var(--gold-ink)}
 .loc-others{font-size:14px!important;margin-top:22px!important;color:#a9bccb!important}
 .loc-others a{color:var(--gold);text-decoration:none}.loc-others a:hover{text-decoration:underline}
 

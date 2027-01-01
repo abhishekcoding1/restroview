@@ -15,7 +15,7 @@ export const metadata = pageMetadata({
   title: "Pricing: Restaurant QR Menu & Billing Software Plans",
   description: "RestroView pricing for restaurants, cafés and dhabas in India. Start free for one month, then pick a simple monthly or yearly plan. Add UPI payments, inventory or QR card designs any time.",
   path: "/pricing",
-  keywords: ["restaurant software price", "restaurant billing software price India", "QR menu price", "restaurant POS price Punjab"],
+  keywords: ["restaurant software price", "restaurant billing software price India", "QR menu price", "restaurant software price Batala"],
 });
 
 export default async function Pricing() {

@@ -100,19 +100,6 @@ export default async function LocationPage({ location: l }: { location: Location
           </div>
         </section>
 
-        <section className="loc-areas">
-          <div className="landing-wrap">
-            {l.localities && <><h2>Across {l.place}</h2><ul className="loc-chips">{l.localities.map((n) => <li key={n}><MapPin size={14} /> {n}</li>)}</ul></>}
-            <h2>{l.nearbyLabel}</h2>
-            <ul className="loc-chips">
-              {l.nearby.map((n) => {
-                const page = LOCATIONS.find((x) => x.place === n);
-                return <li key={n}>{page ? <a href={"/" + page.slug}><MapPin size={14} /> {n}<ArrowRight size={13} /></a> : <><MapPin size={14} /> {n}</>}</li>;
-              })}
-            </ul>
-          </div>
-        </section>
-
         <FaqSection title={`Questions from restaurant owners ${l.inPlace}`} intro={`What restaurants, cafés and dhabas ${l.inPlace} ask before they start with RestroView.`} items={faqs} cta={{ href: "/signup", label: trial ? "Start free" : "Create your restaurant" }} />
 
         <section className="lx-end"><div className="landing-wrap"><div className="lx-end-inner"><div className="lx-end-copy">

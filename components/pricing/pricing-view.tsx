@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, CalendarCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Download, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
+  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, CalendarCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
   Phone, Puzzle, QrCode as QrIcon, Receipt, Rocket, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
@@ -40,19 +40,16 @@ function loadRazorpay() {
 
 const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, inventory: Boxes, upi: QrIcon, qrdesign: ScanLine };
 /** How the big add-on cards sell each module that is sold on its own. */
-const FEATURED: Partial<Record<FeatureKey, { chips: [typeof Gift, string][]; body: string; points: string[] }>> = {
+const FEATURED: Partial<Record<FeatureKey, { body: string; points: string[] }>> = {
   upi: {
-    chips: [[Store, "Counter"], [Smartphone, "UPI app"], [QrIcon, "Scan QR"]],
     body: "Every plan lets guests pay at your counter. With this, guests can also pay from their phone: they scan your UPI QR or open their UPI app from the bill, straight to your account. You or a manager confirm each payment.",
     points: ["Your UPI ID and your own QR scanner on every bill", "Money goes straight to your bank. RestroView takes no share", "Counter payment stays available too"],
   },
   loyalty: {
-    chips: [[Gift, "Stamps"], [Sparkles, "Discounts"], [Users, "Regulars"]],
     body: "Bring regulars back. Guests collect a stamp on every paid visit and unlock the discount you set.",
     points: ["A stamp on every paid visit", "You choose the visits needed and the discount", "Works from the same QR menu, no app"],
   },
   qrdesign: {
-    chips: [[Palette, "4 designs"], [Sparkles, "Any colour"], [Download, "Print-ready"]],
     body: "Make the QR card on every table look like your restaurant. Pick Classic, Bold, Minimal or Elegant, choose your colour and your own line of text, then download each card ready to print.",
     points: ["Four card designs, with your logo", "Any colour and your own line under the QR", "Download print-ready cards for every table"],
   },
@@ -284,23 +281,36 @@ export default function PricingView({ published, plans, addons, services, trial,
               {cta(p)}
               <ul className="plan-list">
                 <li className="tables"><Grid2X2 size={16} />{p.maxTables ? `${p.maxTables} tables with QR codes` : "Unlimited tables"}</li>
-                {PLAN_FEATURE_KEYS.map((k) => {
-                  const on = p.features.includes(k);
-                  return <li key={k} className={on ? "" : "off"}>{on ? <Check size={16} strokeWidth={3} /> : <Minus size={16} />}{FEATURE_INFO[k].name}</li>;
-                })}
+                {/* Only what the plan has: a bigger plan names the one below it, then what it adds. The compare table shows the rest. */}
+                {(() => {
+                  const prev = plans[plans.indexOf(p) - 1], base = prev && prev.features.length && prev.features.every((k) => p.features.includes(k)) ? prev : null;
+                  return <>
+                    {base && <li className="base"><Check size={16} strokeWidth={3} />Everything in {base.name}, plus:</li>}
+                    {PLAN_FEATURE_KEYS.filter((k) => p.features.includes(k) && !base?.features.includes(k)).map((k) => <li key={k}><Check size={16} strokeWidth={3} />{FEATURE_INFO[k].name}</li>)}
+                  </>;
+                })()}
                 {p.extras.map((x) => <li key={x} className="extra"><Sparkles size={15} />{x}</li>)}
               </ul>
-              {moduleAddons.some((k) => !p.features.includes(k)) && (
-                <div className="plan-addons">
-                  <small><Puzzle size={13} /> Optional add-ons</small>
-                  <ul>{moduleAddons.filter((k) => !p.features.includes(k)).map((k) => <li key={k}><span>{FEATURE_INFO[k].name}</span><em>{addonPrice(k)}</em></li>)}</ul>
-                </div>
-              )}
             </article>
           );
         })}
       </section>
       <p className="landing-wrap pricing-core-note"><CheckCircle2 size={16} /> All plans include: {CORE_FEATURES.map((c) => c.name).join(" · ")} · Counter payments</p>
+
+      <section className="landing-wrap pricing-compare">
+        <h2>Compare plans</h2>
+        <div className="compare-scroll">
+          <table>
+            <thead><tr><th>Module</th>{plans.map((p) => <th key={p.id} className={p.popular ? "popular" : ""}>{p.name}<small>{priceOf(p) ? `${inr(cycleOf(p) === "yearly" ? Math.round(priceOf(p) / 12) : priceOf(p))}/mo` : "Free"}</small></th>)}</tr></thead>
+            <tbody>
+              <tr><td><Grid2X2 size={17} /> <b>Tables with QR codes</b><small>How many tables can take orders.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-text">{p.maxTables ? p.maxTables : "Unlimited"}</span></td>)}</tr>
+              {CORE_FEATURES.map((c, i) => { const Icon = CORE_ICONS[i]; return <tr key={c.name}><td><Icon size={17} /> <b>{c.name}</b></td>{plans.map((p) => <td key={p.id}><Check className="yes" size={18} strokeWidth={3} /></td>)}</tr>; })}
+              <tr><td><Store size={17} /> <b>Counter payments</b><small>Guests pay at your counter; you or a manager mark the bill paid.</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes("billing") ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>
+              {PLAN_FEATURE_KEYS.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>{FEATURE_INFO[k].description}</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes(k) ? <Check className="yes" size={18} strokeWidth={3} /> : (addons[k] ?? 0) > 0 ? <span className="compare-addon">{addonPrice(k)}</span> : <Minus className="no" size={18} />}</td>)}</tr>; })}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {moduleAddons.length > 0 && (
         <section id="addons" className="landing-wrap pricing-addons">
@@ -309,14 +319,15 @@ export default function PricingView({ published, plans, addons, services, trial,
             <h2>Add only what you need</h2>
             <p>Need one more thing without moving up a plan? Add it on its own, billed monthly.{(() => { const all = plans.find((p) => moduleAddons.every((k) => p.features.includes(k))); return all ? ` ${all.name} already includes all of them.` : ""; })()}</p>
           </div>
-          {featured.map((k) => {
+          <div className="addon-feature-grid">{featured.map((k) => {
             const Icon = ICONS[k], copy = FEATURED[k], req = FEATURE_INFO[k].requires;
             return (
               <article key={k} className={"addon-feature " + k}>
-                <div className="addon-feature-art" aria-hidden="true"><span><Icon size={30} /></span>{copy?.chips.map(([C, label]) => <i key={label}><C size={15} /> {label}</i>)}</div>
                 <div className="addon-feature-body">
-                  <span className="addon-tag">{inPlans(k).length ? `Included in ${inPlans(k).join(" & ")} · or add it on its own` : isOneTime(k) ? "One-time payment" : "Sold separately"}</span>
-                  <h3>{FEATURE_INFO[k].name}</h3>
+                  <div className="addon-feature-head">
+                    <span className="addon-feature-icon" aria-hidden="true"><Icon size={24} /></span>
+                    <div><h3>{FEATURE_INFO[k].name}</h3><span className="addon-tag">{inPlans(k).length ? `Also in ${inPlans(k).join(" & ")}` : isOneTime(k) ? "One-time payment" : "Sold separately"}</span></div>
+                  </div>
                   <p>{copy?.body ?? FEATURE_INFO[k].description}</p>
                   {copy && <ul>{copy.points.map((x) => <li key={x}><Check size={15} strokeWidth={3} /> {x}</li>)}</ul>}
                 </div>
@@ -328,7 +339,7 @@ export default function PricingView({ published, plans, addons, services, trial,
                 </div>
               </article>
             );
-          })}
+          })}</div>
           {singles.length > 0 && (
             <>
               <h3 className="addon-subhead">Single modules <small>Need one more module without changing plan?</small></h3>
@@ -374,32 +385,6 @@ export default function PricingView({ published, plans, addons, services, trial,
         </section>
       )}
 
-      <section className="landing-wrap pricing-compare">
-        <h2>Compare plans</h2>
-        <div className="compare-scroll">
-          <table>
-            <thead><tr><th>Module</th>{plans.map((p) => <th key={p.id} className={p.popular ? "popular" : ""}>{p.name}<small>{priceOf(p) ? `${inr(cycleOf(p) === "yearly" ? Math.round(priceOf(p) / 12) : priceOf(p))}/mo` : "Free"}</small></th>)}</tr></thead>
-            <tbody>
-              <tr><td><Grid2X2 size={17} /> <b>Tables with QR codes</b><small>How many tables can take orders.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-text">{p.maxTables ? p.maxTables : "Unlimited"}</span></td>)}</tr>
-              {CORE_FEATURES.map((c, i) => { const Icon = CORE_ICONS[i]; return <tr key={c.name}><td><Icon size={17} /> <b>{c.name}</b></td>{plans.map((p) => <td key={p.id}><Check className="yes" size={18} strokeWidth={3} /></td>)}</tr>; })}
-              <tr><td><Store size={17} /> <b>Counter payments</b><small>Guests pay at your counter; you or a manager mark the bill paid.</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes("billing") ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>
-              {PLAN_FEATURE_KEYS.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>{FEATURE_INFO[k].description}</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes(k) ? <Check className="yes" size={18} strokeWidth={3} /> : (addons[k] ?? 0) > 0 ? <span className="compare-addon">{addonPrice(k)}</span> : <Minus className="no" size={18} />}</td>)}</tr>; })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="landing-wrap pricing-steps">
-        <h2>How it works</h2>
-        <ol style={{ ["--n" as string]: trial.enabled ? 4 : 3 }}>
-          {trial.enabled && <li><span><Gift size={20} /></span><b>Start free</b><p>Sign up and use every feature free for {trialName}. No payment, no waiting for approval.</p></li>}
-          <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Stay on the free Basic plan, or pick a paid plan, monthly or yearly. Add UPI &amp; QR payments or visit rewards on their own whenever you need them.</p></li>
-          {payment?.online
-            ? <li><span><Wallet size={20} /></span><b>Pay online</b><p>Pay securely by card, UPI or netbanking through Razorpay.</p></li>
-            : <li><span><Wallet size={20} /></span><b>Pay at checkout</b><p>Scan the UPI QR at checkout and tap “I&apos;ve paid”. That&apos;s it.</p></li>}
-          <li><span><CheckCircle2 size={20} /></span><b>Your modules switch on</b><p>{payment?.online ? "Right after payment, your plan's features turn on automatically." : "Once the payment is verified, your plan's features turn on automatically."}</p></li>
-        </ol>
-      </section>
 
       <FaqSection className="pricing-faq" title="Questions about plans and payment" intro="Plans, add-ons, the free trial and what happens when a plan ends." items={pricingFaqs(trial.enabled ? trialName : null, freePlanOf(plans))} cta={viewer === "guest" ? { href: "/signup", label: trial.enabled ? "Start free" : "Create your restaurant" } : { href: "/dashboard", label: "Open your dashboard" }}>
         <details><summary>How do I pay for an add-on or a service?</summary><div className="faq-answer"><p>Tap “Buy now” or “Buy once” on the add-on or “Pay &amp; book” on the service, and pay in the checkout. {payment?.online ? "An add-on switches on right after the payment goes through." : "Once we verify the payment, an add-on switches on and our team calls you to start a service."}</p></div></details>

@@ -6,7 +6,7 @@ import "@/styles/marketing/landing-3d.css";
 import "@/styles/marketing/seo-pages.css";
 
 export const dynamic = "force-dynamic";
-const location = locationBySlug("restaurant-software-punjab");
+const location = locationBySlug("restaurant-software-gurdaspur");
 export const metadata = pageMetadata({ title: location.title, description: location.description, path: "/" + location.slug, keywords: location.keywords });
 
 export default function Page() {

@@ -39,7 +39,7 @@ app/                           Routes only: pages and API endpoints
   (cities)/                    local SEO pages
     restaurant-software-batala/     /restaurant-software-batala
     restaurant-software-amritsar/   /restaurant-software-amritsar
-    restaurant-software-punjab/     /restaurant-software-punjab
+    restaurant-software-gurdaspur/  /restaurant-software-gurdaspur
   (auth)/                      /login  /signup  /forgot  /reset
   (restaurant)/                owner and staff pages
     setup/                     first-time restaurant setup wizard
@@ -173,7 +173,7 @@ Put the new public key in `wrangler.jsonc` and deploy. For local testing, put bo
 
 ## SEO
 
-Public pages have titles, descriptions, canonical links, share previews and structured data; `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` are generated. Local pages: `/restaurant-software-batala`, `/restaurant-software-amritsar`, `/restaurant-software-punjab`. The domain is set once in `lib/seo/site.ts`. See [docs/SEO.md](docs/SEO.md) for the file map, moving to your own domain, and the steps after going live.
+Public pages have titles, descriptions, canonical links, share previews and structured data; `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` are generated. Local pages: `/restaurant-software-batala`, `/restaurant-software-amritsar`, `/restaurant-software-gurdaspur` (the old `/restaurant-software-punjab` redirects home). The domain is set once in `lib/seo/site.ts`. See [docs/SEO.md](docs/SEO.md) for the file map, moving to your own domain, and the steps after going live.
 
 ## Scripts
 
