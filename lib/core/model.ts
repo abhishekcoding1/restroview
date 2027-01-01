@@ -85,7 +85,12 @@ export type Settings = {
   qrStyle?: QrStyle;
   /** The owner's switch for guest UPI & QR payments (with the add-on). Missing = on. */
   upiOn?: boolean;
+  /** The owner's switch for visit rewards (with the module). Missing = on. Stamps are kept while it is off. */
+  rewardsOn?: boolean;
 };
+
+/** Whether guests can collect and redeem visit stamps right now: the module is on the plan and the owner has it on. */
+export const rewardsLive = (hasModule: boolean, s: Pick<Settings, "rewardsOn">) => hasModule && s.rewardsOn !== false;
 
 /**
  * Whether guests are offered UPI right now: the restaurant has the add-on, the owner has it

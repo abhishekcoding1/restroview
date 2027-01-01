@@ -64,7 +64,12 @@
 .auth-input:focus-within{border-color:var(--rv-gold);background:#fff;box-shadow:0 0 0 4px #f4ae1f26}
 .auth-input>svg{color:#8a9cab;flex-shrink:0}
 .auth-input:focus-within>svg{color:var(--rv-gold-deep)}
-.auth-input input{border:0!important;box-shadow:none!important;outline:0;background:transparent;padding:13px 0;font-size:15px;flex:1;min-width:0}
+.auth-input input{border:0!important;box-shadow:none!important;outline:0;background:transparent;padding:13px 0;font-size:15px;flex:1;min-width:0;align-self:stretch}
+/* The ring belongs to the whole box, not the bare input inside it. */
+.auth-input input:focus,.auth-input input:focus-visible{outline:0}
+/* Browser autofill paints its own blue box inside ours: paint it the box's colour instead. */
+.auth-input input:-webkit-autofill,.auth-input input:-webkit-autofill:hover,.auth-input input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 60px #fbfcfd inset!important;box-shadow:0 0 0 60px #fbfcfd inset!important;-webkit-text-fill-color:#142d3e;caret-color:#142d3e;transition:background-color 9999s}
+.auth-input:focus-within input:-webkit-autofill{-webkit-box-shadow:0 0 0 60px #fff inset!important;box-shadow:0 0 0 60px #fff inset!important}
 .auth-input button{padding:7px;color:#687b8b;border-radius:8px;background:none;border:0;cursor:pointer;margin-right:-6px}
 .auth-input button:hover{background:#edf3f7}
 .auth-strength{display:flex;align-items:center;gap:5px;margin-top:8px}

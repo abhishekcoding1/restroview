@@ -175,6 +175,8 @@ Put the new public key in `wrangler.jsonc` and deploy. For local testing, put bo
 
 Public pages have titles, descriptions, canonical links, share previews and structured data; `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` are generated. Local pages: `/restaurant-software-batala`, `/restaurant-software-amritsar`, `/restaurant-software-gurdaspur` (the old `/restaurant-software-punjab` redirects home). The domain is set once in `lib/seo/site.ts`. See [docs/SEO.md](docs/SEO.md) for the file map, moving to your own domain, and the steps after going live.
 
+**Updates:** `npm run deploy` refuses migrations that would delete restaurant data, and settings saved before an update get defaults for new fields. Rules and how to restore a backup: [docs/UPDATES.md](docs/UPDATES.md).
+
 ## Scripts
 
 | Command | Purpose |
@@ -195,5 +197,6 @@ Public pages have titles, descriptions, canonical links, share previews and stru
 - **Inventory & recipes.** Owners and managers keep ingredient stock (kg, g, litre, ml, pieces) and set what one plate of each dish uses. When an order leaves "New", its ingredients come off stock once. The page shows what is running low and how many more plates each dish can make. Guests never receive recipes.
 - **Plans, add-ons and services.** **Basic** is free for good: 2 tables, QR ordering and counter billing. An owner switches to it without payment or approval (not during an active trial), and tables past a plan's limit keep their QR code but take no orders. Starter, Medium and Premium are paid; **Premium includes every module**, UPI & QR payments and QR card designs too. Only **UPI & QR payments** and **Visit rewards** are sold on their own (a module is sold alone when its add-on price is above 0), plus the **Website development** service. Each plan's table limit, prices and modules are edited in **Super Admin → Plans & pricing**. Pricing saved before this change is upgraded automatically the first time it is read.
 - **Guest UPI payments.** With Premium or the add-on, the owner turns UPI on or off in **Settings**. Turning it on first asks for their UPI ID or scanner. When it is off, guests only see "pay at the counter".
+- **Visit rewards.** Guests collect a stamp only after the owner or a manager marks their bill paid, one stamp per paid bill. The owner can switch rewards off in **Settings**; guests then see no rewards and stamps cannot be collected or redeemed, but every guest's stamps are kept.
 - Plan payments from restaurants come to RestroView: by manual UPI (ID and/or scanner, verified by the Super Admin) or by Razorpay when connected.
 - Forgotten passwords: **Forgot password?** on the login page sends a request to whoever manages the account. Staff requests appear on the owner's **Staff** page (the owner gives a new temporary password). Owner requests appear in **Super Admin → Password resets**, where the admin creates a one-time reset link (valid 24 hours) and sends it by WhatsApp. Anyone can change their own password from the key icon next to their name in the dashboard.

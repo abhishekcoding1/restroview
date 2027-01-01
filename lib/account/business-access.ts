@@ -1,7 +1,7 @@
 import { db, type User } from "./auth";
 import { parsePricing, planFeatures, PRICING_VERSION, trialFeatures, type Plan, type Pricing } from "../billing/pricing";
 import {
-  ALL_FEATURES, OFF_WHEN_MISSING, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
+  ALL_FEATURES, OFF_WHEN_MISSING, effectiveFeatures, FEATURE_KEYS, makeSettings, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
   type Bill, type FeatureKey, type Features, type InventoryItem, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop, type Unit,
 } from "../core/model";
 
@@ -77,7 +77,14 @@ export async function defaultFeatures() {
 
 export const isValidAccent = (v: unknown) => /^#[0-9a-f]{6}$/i.test(String(v));
 
-export const parseSettings = (raw: string) => JSON.parse(raw) as Settings;
+/**
+ * A restaurant's saved settings. Fields added in a later update are filled in with their defaults,
+ * so a restaurant saved before that update keeps working and keeps all of its own data.
+ */
+export const parseSettings = (raw: string): Settings => {
+  const saved = JSON.parse(raw) as Partial<Settings>;
+  return { ...makeSettings("", "", "", ""), ...saved, menu: Array.isArray(saved.menu) ? saved.menu : [], tables: Array.isArray(saved.tables) ? saved.tables : [] };
+};
 export const logoUrl = (r: Pick<ShopRow, "id" | "version" | "has_logo">) => (r.has_logo ? `/api/logo?shop=${r.id}&v=${r.version}` : "");
 /** The restaurant's own UPI scanner, shown to its guests at payment. */
 export const payQrUrl = (r: Pick<ShopRow, "id" | "version" | "has_pay_qr">) => (r.has_pay_qr ? `/api/payment-qr?shop=${r.id}&v=${r.version}` : "");

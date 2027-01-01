@@ -22,3 +22,6 @@ Thumbs.db
 # Editor / tool caches
 /.impeccable/
 /.vscode/
+
+# Database backups (hold customer data)
+backup*.sql

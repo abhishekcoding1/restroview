@@ -8,7 +8,7 @@ import {
 import { isValidImage } from "@/lib/core/images";
 import {
   BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, DEFAULT_QR_TEXT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, QR_DESIGNS, SALES_RANGES, type SalesRange,
-  STAFF_ROLES, stockUsage, guestUpiLive, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
+  STAFF_ROLES, stockUsage, guestUpiLive, rewardsLive, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
 } from "@/lib/core/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing/bill";
 import { pushGuests, pushStaff } from "@/lib/notifications/push";
@@ -102,7 +102,7 @@ async function publicView(row: ShopRow, s: Settings, table: Table, session: stri
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount,
     // Recipes are the restaurant's own business: guests get the menu without them.
     menu: s.menu.filter((m) => m.available).map(({ recipe: _recipe, ...m }) => m),
-    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty, upi: upiLive }, preview,
+    features: { ordering: f.ordering, billing: f.billing, loyalty: rewardsLive(f.loyalty, s), upi: upiLive }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
   };
 }
@@ -123,7 +123,7 @@ async function customerAction(p: Record<string, unknown>) {
   if (p.action === "order") need(f.ordering, "Ordering");
   else if (p.action === "bill" || p.action === "rate") need(f.billing, "Billing");
   else if (p.action === "payment") need(guestUpiLive(f.upi, settings, !!row.has_pay_qr), "UPI & QR payments");
-  else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
+  else if (p.action === "stamp" || p.action === "loyalty") need(rewardsLive(f.loyalty, settings), "Visit rewards");
 
   switch (p.action) {
     case "order": {
@@ -287,7 +287,8 @@ async function staffAction(p: Record<string, unknown>, user: User) {
 /** Restaurant management actions. Staff reach only the ones their role allows. */
 async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User, id: string, features: Features) {
   if (["addStaff", "editStaff", "removeStaff", "resetStaffPassword"].includes(String(p.action))) need(features.staff, "Staff accounts");
-  if (p.action === "redeem") need(features.loyalty, "Visit rewards");
+  if (p.action === "redeem" || p.action === "rewards") need(features.loyalty, "Visit rewards");
+  if (p.action === "redeem" && parseSettings(row.settings).rewardsOn === false) fail("Visit rewards are switched off. Switch them on in Settings to redeem a reward.");
   switch (p.action) {
     case "branding":
       return editSettings(row.id, (s) => {
@@ -323,6 +324,13 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       if (qr && !isValidImage(qr)) fail("Scanner must be a PNG, JPG or WebP under 180 KB.");
       await db().prepare("UPDATE shops SET pay_qr = ?, version = version + 1 WHERE id = ?").bind(qr, row.id).run();
       return {};
+    }
+
+    case "rewards": {
+      // The owner's on/off switch for visit rewards. Guests' stamps stay saved while it is off.
+      const on = p.on === true;
+      await editSettings(row.id, (s) => { s.rewardsOn = on; return {}; });
+      return { notice: on ? "Visit rewards are on. Guests collect a stamp on every paid visit." : "Visit rewards are off. Guests' stamps are kept for when you switch them back on." };
     }
 
     case "upiSetup": {

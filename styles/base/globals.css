@@ -546,3 +546,5 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 /* Tab rows that slide sideways on small screens: they still scroll, without a scrollbar. */
 .categories,.salesrange,.admin-side nav{scrollbar-width:none;-ms-overflow-style:none}
 .categories::-webkit-scrollbar,.salesrange::-webkit-scrollbar,.admin-side nav::-webkit-scrollbar{display:none}
+.notice.rewardsoff{margin:0 0 16px;background:#fff6e3;border:1px solid #f3e2bd;line-height:1.5}
+.notice.rewardsoff svg{flex-shrink:0;color:#9c6008}
