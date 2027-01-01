@@ -247,12 +247,13 @@ export default function PricingView({ published, plans, addons, services, trial,
               <li><span><Sparkles size={17} /></span><div><b>{trialName} free</b><small>Take orders with every feature on</small></div></li>
               <li><span><CalendarCheck size={17} /></span><div><b>Then choose a plan</b><small>{Number.isFinite(fromPrice) ? `From ${inr(fromPrice)}/month. Your data stays.` : "Your data stays."}</small></div></li>
             </ol>
-            <div className="trial-band-cta">
+            {/* Owners who already have a plan get no footer: an empty bar only adds a stray line. */}
+            {(viewer !== "owner" || (shop?.trial && shop.status === "Active")) && <div className="trial-band-cta">
               {viewer === "guest" && <a className="plan-cta upgrade" href="/signup">Start my free {trialName === "1 month" ? "month" : "trial"} <ArrowRight size={16} /></a>}
               {viewer === "admin" && <a className="plan-cta ghost" href="/admin">Edit the free trial</a>}
-              {viewer === "owner" && shop?.trial && shop.status === "Active" && <span className="trial-band-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
+              {viewer === "owner" && <span className="trial-band-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
               {viewer === "guest" && <small>No card. No approval wait.</small>}
-            </div>
+            </div>}
           </div>
         </section>
       )}

@@ -83,7 +83,16 @@ export type Settings = {
   rewardVisits: number; rewardDiscount: number; menu: MenuItem[]; tables: Table[];
   /** Table QR card design; missing = classic in the restaurant's colour. */
   qrStyle?: QrStyle;
+  /** The owner's switch for guest UPI & QR payments (with the add-on). Missing = on. */
+  upiOn?: boolean;
 };
+
+/**
+ * Whether guests are offered UPI right now: the restaurant has the add-on, the owner has it
+ * switched on, and there is a UPI ID or an uploaded scanner to pay to.
+ */
+export const guestUpiLive = (hasAddon: boolean, s: Pick<Settings, "upi" | "upiOn">, hasScanner: boolean) =>
+  hasAddon && s.upiOn !== false && !!(s.upi || hasScanner);
 
 export type Stats = { todayRevenue: number; todayBills: number; monthRevenue: number; monthBills: number };
 

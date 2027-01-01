@@ -12,8 +12,10 @@ const luminance = (c: string) => {
   const [r, g, b] = hex(c).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-/** Phones read dark dots on a light background best: a light colour falls back to deep navy. */
-const dotColour = (c: string) => (luminance(c) < 0.2 ? c : "#142d3e");
+/** The code itself is always black on white: every phone camera reads it, whatever the card's theme. */
+const QR_INK = "#000000";
+/** Dark text in the theme colour, or deep navy when the colour is too light to read on white. */
+const inkOf = (c: string) => (luminance(c) < 0.2 ? c : "#142d3e");
 const mix = (c: string, to: string, t: number) => {
   const a = hex(c), b = hex(to);
   return "#" + a.map((v, i) => Math.round((v + (b[i] - v) * t) * 255).toString(16).padStart(2, "0")).join("");
@@ -51,14 +53,31 @@ function spaced(ctx: CanvasRenderingContext2D, text: string, y: number, size: nu
   ctx.textAlign = "center";
 }
 
-function drawQr(ctx: CanvasRenderingContext2D, link: string, x: number, y: number, size: number, colour: string, panel: string) {
+/** The scannable code: black modules on a white (or cream) panel. The theme never touches it. */
+function drawQr(ctx: CanvasRenderingContext2D, link: string, x: number, y: number, size: number, panel = "#ffffff") {
   ctx.fillStyle = panel;
-  roundRect(ctx, x, y, size, size, 26); ctx.fill();
+  roundRect(ctx, x, y, size, size, 24); ctx.fill();
   try {
-    const m = qrMatrix(link), quiet = 3, n = m.length + quiet * 2, cell = Math.floor((size - 24) / n), off = (size - cell * n) / 2;
-    ctx.fillStyle = colour;
+    const m = qrMatrix(link), quiet = 2, n = m.length + quiet * 2, cell = Math.floor((size - 28) / n), off = (size - cell * n) / 2;
+    ctx.fillStyle = QR_INK;
     m.forEach((row, r) => row.forEach((on, c) => { if (on) ctx.fillRect(x + off + (c + quiet) * cell, y + off + (r + quiet) * cell, cell, cell); }));
   } catch { /* link too long: leave the panel empty */ }
+}
+
+/** Scanner-style corner brackets around the code, in the card's theme colour. */
+function drawFrame(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, colour: string, gap = 14, len = 38, width = 5) {
+  const a = x - gap, b = y - gap, s = size + gap * 2, r = 14;
+  ctx.save();
+  ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [cx, cy, dx, dy] of [[a, b, 1, 1], [a + s, b, -1, 1], [a, b + s, 1, -1], [a + s, b + s, -1, -1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * len);
+    ctx.lineTo(cx, cy + dy * r);
+    ctx.quadraticCurveTo(cx, cy, cx + dx * r, cy);
+    ctx.lineTo(cx + dx * len, cy);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawBadge(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, restaurant: string, cx: number, cy: number, size: number, colour: string, ring: string) {
@@ -97,9 +116,11 @@ export function paintCard(canvas: HTMLCanvasElement, style: QrStyle, t: CardText
     ctx.fillStyle = "#ffffff"; fitText(ctx, t.restaurant, 206, W - 80, 36, 800);
     ctx.fillStyle = "#ffffffcc"; spaced(ctx, "Table", 252, 17, 5, 700);
     ctx.fillStyle = "#ffffff"; fitText(ctx, t.table.replace(/^table\s*/i, "") || t.table, 318, W - 80, 66, 900);
-    drawQr(ctx, t.link, 140, 352, 320, dotColour(c), "#ffffff");
-    ctx.fillStyle = "#ffffff"; spaced(ctx, text, 744, 19, 3);
-    ctx.fillStyle = "#ffffffaa"; ctx.font = "600 15px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 800);
+    drawQr(ctx, t.link, 145, 360, 310);
+    drawFrame(ctx, 145, 360, 310, "#ffffff");
+    ctx.fillStyle = "#ffffff"; spaced(ctx, text, 738, 19, 3);
+    ctx.fillStyle = "#ffffffb3"; ctx.font = "500 15px Inter, Arial, sans-serif"; ctx.fillText("Point your phone camera at the code", W / 2, 768);
+    ctx.fillStyle = "#ffffff80"; ctx.font = "600 13px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 808);
     return;
   }
 
@@ -112,37 +133,45 @@ export function paintCard(canvas: HTMLCanvasElement, style: QrStyle, t: CardText
     ctx.fillStyle = gold; fitText(ctx, t.restaurant, 222, W - 120, 40, 700, "Georgia, 'Times New Roman', serif");
     ctx.fillStyle = "#f4e6c4"; ctx.font = "italic 400 24px Georgia, 'Times New Roman', serif"; ctx.fillText(t.table, W / 2, 262);
     ctx.strokeStyle = gold; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(220, 290); ctx.lineTo(380, 290); ctx.stroke();
-    drawQr(ctx, t.link, 150, 318, 300, "#10202d", "#fbf5e6");
-    ctx.fillStyle = gold; spaced(ctx, text, 690, 17, 4, 700);
-    ctx.fillStyle = "#f4e6c499"; ctx.font = "500 14px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 770);
+    drawQr(ctx, t.link, 150, 326, 300, "#fffdf7");
+    drawFrame(ctx, 150, 326, 300, gold, 14, 34, 3);
+    ctx.fillStyle = gold; spaced(ctx, text, 702, 17, 4, 700);
+    ctx.fillStyle = "#f4e6c4bb"; ctx.font = "italic 400 17px Georgia, 'Times New Roman', serif"; ctx.fillText("Point your phone camera at the code", W / 2, 734);
+    ctx.fillStyle = "#f4e6c480"; ctx.font = "500 13px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 784);
     return;
   }
 
   if (design === "minimal") {
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = c; ctx.lineWidth = 6; roundRect(ctx, 22, 22, W - 44, H - 44, 28); ctx.stroke();
-    ctx.fillStyle = "#6b7c8a"; spaced(ctx, t.restaurant, 104, 20, 4, 700);
-    ctx.fillStyle = "#142d3e"; fitText(ctx, t.table, 178, W - 100, 58, 300);
-    drawQr(ctx, t.link, 130, 226, 340, dotColour(c), "#ffffff");
-    ctx.fillStyle = c; ctx.fillRect(W / 2 - 30, 610, 60, 4);
-    ctx.fillStyle = "#142d3e"; spaced(ctx, text, 666, 18, 3, 700);
-    ctx.fillStyle = "#9aa8b4"; ctx.font = "500 14px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 780);
+    ctx.fillStyle = "#6b7c8a"; spaced(ctx, t.restaurant, 110, 20, 4, 700);
+    ctx.fillStyle = "#142d3e"; fitText(ctx, t.table, 186, W - 100, 58, 300);
+    drawQr(ctx, t.link, 130, 246, 340);
+    drawFrame(ctx, 130, 246, 340, c, 16, 40, 5);
+    ctx.fillStyle = c; ctx.fillRect(W / 2 - 30, 636, 60, 4);
+    ctx.fillStyle = "#142d3e"; spaced(ctx, text, 690, 18, 3, 700);
+    ctx.fillStyle = "#6b7c8a"; ctx.font = "500 15px Inter, Arial, sans-serif"; ctx.fillText("Point your phone camera at the code", W / 2, 722);
+    ctx.fillStyle = "#9aa8b4"; ctx.font = "500 13px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 784);
     return;
   }
 
   // Classic
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = mix(c, "#ffffff", 0.9); roundRect(ctx, 0, 0, W, 250, 0); ctx.fill();
-  ctx.strokeStyle = "#dce6ed"; ctx.setLineDash([10, 8]); ctx.lineWidth = 3; roundRect(ctx, 16, 16, W - 32, H - 32, 26); ctx.stroke(); ctx.setLineDash([]);
+  // Tinted header that curves into the white body, so the table pill sits on the edge.
+  ctx.fillStyle = mix(c, "#ffffff", 0.88);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 230); ctx.quadraticCurveTo(W / 2, 290, 0, 230); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = mix(c, "#ffffff", 0.75); ctx.setLineDash([10, 8]); ctx.lineWidth = 3; roundRect(ctx, 16, 16, W - 32, H - 32, 26); ctx.stroke(); ctx.setLineDash([]);
   drawBadge(ctx, logo, t.restaurant, W / 2, 104, 86, c, "#ffffff");
   ctx.fillStyle = "#142d3e"; fitText(ctx, t.restaurant, 208, W - 90, 36, 800);
   ctx.font = "800 22px Inter, Arial, sans-serif";
   const tw = Math.min(W - 120, ctx.measureText(t.table).width + 48);
   ctx.fillStyle = c; roundRect(ctx, W / 2 - tw / 2, 230, tw, 46, 23); ctx.fill();
   ctx.fillStyle = luminance(c) > 0.55 ? "#142d3e" : "#ffffff"; fitText(ctx, t.table, 261, tw - 24, 22, 800);
-  drawQr(ctx, t.link, 130, 300, 340, dotColour(c), "#ffffff");
-  ctx.fillStyle = dotColour(c); spaced(ctx, text, 690, 19, 3);
-  ctx.fillStyle = "#8a9aa7"; ctx.font = "500 15px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 776);
+  drawQr(ctx, t.link, 135, 318, 330);
+  drawFrame(ctx, 135, 318, 330, c);
+  ctx.fillStyle = inkOf(c); spaced(ctx, text, 716, 19, 3);
+  ctx.fillStyle = "#657686"; ctx.font = "500 15px Inter, Arial, sans-serif"; ctx.fillText("Point your phone camera at the code", W / 2, 748);
+  ctx.fillStyle = "#9aa8b4"; ctx.font = "500 13px Inter, Arial, sans-serif"; ctx.fillText("Powered by RestroView", W / 2, 792);
 }
 
 /** A table QR card, painted on a canvas so the same pixels can be downloaded and printed. */

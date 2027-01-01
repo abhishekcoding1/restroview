@@ -8,7 +8,7 @@ import {
 import { isValidImage } from "@/lib/core/images";
 import {
   BILL_ALERT_ROLES, canDo, DEFAULT_ACCENT, DEFAULT_QR_TEXT, GUEST_ALERTS, READY_ALERT_ROLES, itemsTotal, MAX_TABLES, ORDER_STATUSES, QR_DESIGNS, SALES_RANGES, type SalesRange,
-  STAFF_ROLES, stockUsage, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
+  STAFF_ROLES, stockUsage, guestUpiLive, uid, UNIT_KEYS, type Features, type MenuItem, type Order, type QrDesign, type RecipeLine, type Settings, type Table, type Unit,
 } from "@/lib/core/model";
 import { computeBill, sanitizeTaxes, taxConfigOf } from "@/lib/billing/bill";
 import { pushGuests, pushStaff } from "@/lib/notifications/push";
@@ -87,16 +87,17 @@ async function createBill(row: ShopRow, settings: Settings, table: Table, sessio
 }
 
 async function publicView(row: ShopRow, s: Settings, table: Table, session: string, preview: boolean) {
-  const f = featuresOf(row);
+  const f = featuresOf(row), upiLive = guestUpiLive(f.upi, s, !!row.has_pay_qr);
   return {
     session, id: row.id, name: s.name, logo: f.branding ? logoUrl(row) : "", accent: f.branding ? s.accent : DEFAULT_ACCENT,
     address: s.address, phone: s.phone, taxes: taxConfigOf(s),
     // Guests pay at the counter. With the UPI & QR payments add-on they may also pay the restaurant's UPI directly.
-    upi: f.upi ? s.upi : "", payQr: f.upi ? payQrUrl(row) : "",
+    // The owner can switch UPI off at any time; guests then only see the counter.
+    upi: upiLive ? s.upi : "", payQr: upiLive ? payQrUrl(row) : "",
     rewardVisits: s.rewardVisits, rewardDiscount: s.rewardDiscount,
     // Recipes are the restaurant's own business: guests get the menu without them.
     menu: s.menu.filter((m) => m.available).map(({ recipe: _recipe, ...m }) => m),
-    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty, upi: f.upi && !!(s.upi || row.has_pay_qr) }, preview,
+    features: { ordering: f.ordering, billing: f.billing, loyalty: f.loyalty, upi: upiLive }, preview,
     table: { id: table.id, name: table.name, seats: table.seats, token: table.token }, ...(await visit(row.id, table, session)),
   };
 }
@@ -116,7 +117,7 @@ async function customerAction(p: Record<string, unknown>) {
   const f = featuresOf(row);
   if (p.action === "order") need(f.ordering, "Ordering");
   else if (p.action === "bill" || p.action === "rate") need(f.billing, "Billing");
-  else if (p.action === "payment") need(f.upi, "UPI & QR payments");
+  else if (p.action === "payment") need(guestUpiLive(f.upi, settings, !!row.has_pay_qr), "UPI & QR payments");
   else if (p.action === "stamp" || p.action === "loyalty") need(f.loyalty, "Visit rewards");
 
   switch (p.action) {
@@ -317,6 +318,28 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
       if (qr && !isValidImage(qr)) fail("Scanner must be a PNG, JPG or WebP under 180 KB.");
       await db().prepare("UPDATE shops SET pay_qr = ?, version = version + 1 WHERE id = ?").bind(qr, row.id).run();
       return {};
+    }
+
+    case "upiSetup": {
+      // The owner's on/off switch for guest UPI payments. Switching on needs somewhere to pay:
+      // a UPI ID or a scanner, which can be sent in the same request.
+      need(features.upi, "UPI & QR payments");
+      if (!canSetUp(row)) fail(UNAVAILABLE);
+      const on = p.on === true;
+      const upi = typeof p.upi === "string" ? clean(p.upi, 100) : undefined;
+      if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) fail("Enter a valid UPI ID, like yourshop@okaxis.");
+      const qr = typeof p.qr === "string" ? p.qr : undefined;
+      if (qr && !isValidImage(qr)) fail("Scanner must be a PNG, JPG or WebP under 180 KB.");
+      const hasScanner = qr !== undefined ? !!qr : !!row.has_pay_qr;
+      const settings = parseSettings(row.settings);
+      if (on && !((upi ?? settings.upi) || hasScanner)) fail("Add your UPI ID or upload your scanner to switch on UPI payments.");
+      if (qr !== undefined) await db().prepare("UPDATE shops SET pay_qr = ?, version = version + 1 WHERE id = ?").bind(qr, row.id).run();
+      await editSettings(row.id, (s) => {
+        if (upi !== undefined) s.upi = upi;
+        s.upiOn = on;
+        return {};
+      });
+      return { notice: on ? "UPI payments are on. Guests can pay you by UPI or at the counter." : "UPI payments are off. Guests pay at the counter." };
     }
 
     case "taxes":

@@ -194,7 +194,7 @@ img.pricing-qr{image-rendering:auto;object-fit:contain;background:#fff;border:1p
 .checkout-txn input{min-height:44px}
 
 /* ---------- Free trial band ---------- */
-.trial-band{padding-top:6px;padding-bottom:26px}
+.trial-band{padding-top:6px;padding-bottom:40px}
 .trial-band-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr);gap:30px;align-items:center;padding:30px 34px;border-radius:26px;color:#fff;background:radial-gradient(ellipse 45% 120% at 0 0,#f4ae1f30,transparent 70%),radial-gradient(ellipse 40% 90% at 100% 100%,#26557a,transparent 70%),#0b2a43;box-shadow:0 30px 60px -30px #0b2a4399}
 .trial-band-badge{width:132px;height:132px;border-radius:50%;display:grid;place-content:center;text-align:center;background:conic-gradient(from 200deg,#f7c04a,#e69910,#f7c04a);color:#0b2a43;box-shadow:0 0 0 8px #f4ae1f22,inset 0 2px 0 #ffffff80;transform:rotate(-8deg)}
 .trial-band-badge b{font-size:50px;line-height:.9;font-weight:900;letter-spacing:-.04em}
