@@ -1,0 +1,79 @@
+/* A restaurant's own page (<slug>.<domain>). Navy and gold from RestroView, with the restaurant's theme colour as the accent. */
+.rs{--rs-navy:#18364a;--rs-deep:#0b2a43;--rs-gold:#f4ae1f;--rs-ink:#132d40;--rs-muted:#5f7383;--rs-line:#e3eaf0;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1000px 500px at 90% -10%,#fff2d6 0,transparent 60%),#f6f8fb;color:var(--rs-ink)}
+.rs main{flex:1}
+.rs-wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.rs a{color:inherit;text-decoration:none}
+
+.rs-top{position:sticky;top:0;z-index:5;background:#ffffffd9;backdrop-filter:blur(10px);border-bottom:1px solid var(--rs-line)}
+.rs-top-in{height:72px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rs-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.rs-brand b{font-size:18px;font-weight:780;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs-logo{width:40px;height:40px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;background:var(--rs-accent);color:#fff;font-weight:800;font-size:14px;overflow:hidden}
+.rs-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+
+.rs-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:12px;font-size:15px;font-weight:700;white-space:nowrap;transition:transform .15s,background .2s,border-color .2s}
+.rs-btn:hover{transform:translateY(-1px)}
+.rs-btn-primary{background:var(--rs-navy);color:#fff!important}
+.rs-btn-primary:hover{background:#10293a}
+.rs-btn-light{background:#fff;border:1px solid #dce5eb;color:var(--rs-navy)!important}
+.rs-btn-light:hover{border-color:#c5d3dc}
+.rs-btn-ghost{min-height:40px;padding:0 14px;font-size:14px;background:#f1f5f8;color:var(--rs-navy)!important}
+.rs-btn-ghost:hover{background:#e6edf2}
+
+.rs-hero{padding:64px 0 56px}
+.rs-hero-in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.rs-kicker{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1.4px;font-weight:760;color:#c98209;background:#f4ae1f1f;border:1px solid #f4ae1f4d;border-radius:999px;padding:6px 12px;margin-bottom:18px}
+.rs-hero h1{font-size:clamp(36px,5.2vw,58px);line-height:1.05;letter-spacing:-2px;font-weight:800;margin:0 0 14px;overflow-wrap:anywhere}
+.rs-address{display:flex;align-items:flex-start;gap:8px;color:var(--rs-muted);font-size:16px;margin:0 0 16px}
+.rs-address svg{color:var(--rs-accent);flex-shrink:0;margin-top:2px}
+.rs-lead{font-size:17px;line-height:1.65;color:#4d6273;max-width:540px;margin:0 0 26px}
+.rs-actions{display:flex;flex-wrap:wrap;gap:12px}
+
+.rs-hero-art{display:flex;justify-content:center}
+.rs-card{width:min(100%,300px);background:#fff;border:1px solid var(--rs-line);border-radius:26px;padding:26px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative;border-top:6px solid var(--rs-accent)}
+.rs-card-logo{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:var(--rs-accent);color:#fff;font-weight:800;font-size:20px;overflow:hidden}
+.rs-card-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+.rs-card b{font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-card-qr{width:150px;height:150px;border-radius:18px;background:#f4f7fa;border:1px dashed #cfdbe4;display:grid;place-items:center;color:var(--rs-navy);margin:6px 0}
+.rs-card small{font-size:10.5px;letter-spacing:1.3px;font-weight:760;color:#6f8291}
+
+.rs-section{padding:56px 0}
+.rs-eyebrow{font-size:11px;letter-spacing:1.5px;font-weight:760;color:#c98209;margin:0 0 10px}
+.rs-section h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-1.2px;line-height:1.15;font-weight:780;margin:0 0 26px}
+.rs-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.rs-steps li{background:#fff;border:1px solid var(--rs-line);border-radius:20px;padding:24px;position:relative}
+.rs-step-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--rs-navy);color:var(--rs-gold);margin-bottom:16px}
+.rs-steps em{position:absolute;top:22px;right:22px;font-style:normal;font-size:13px;font-weight:800;color:#b5c3ce}
+.rs-steps b{display:block;font-size:17px;margin-bottom:6px}
+.rs-steps p{margin:0;color:var(--rs-muted);font-size:14.5px;line-height:1.6}
+
+.rs-visit{background:#fff;border-top:1px solid var(--rs-line);border-bottom:1px solid var(--rs-line)}
+.rs-visit-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:center}
+.rs-contact{list-style:none;margin:0 0 22px;padding:0;display:flex;flex-direction:column;gap:14px}
+.rs-contact li{display:flex;align-items:flex-start;gap:13px}
+.rs-contact li>span{width:42px;height:42px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;background:#fff6e3;color:#c98209}
+.rs-contact small{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8a9aa7;font-weight:700}
+.rs-contact b{display:block;font-size:16px;margin-top:2px;overflow-wrap:anywhere}
+.rs-owner{background:radial-gradient(ellipse at 100% 0,#2d5d7c 0,#173c55 42%,var(--rs-deep) 100%);color:#fff;border-radius:24px;padding:30px 28px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.rs-owner-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--rs-gold);color:var(--rs-deep);margin-bottom:6px}
+.rs-owner b{font-size:20px;letter-spacing:-.4px}
+.rs-owner p{margin:0 0 12px;color:#c9dae6;font-size:14.5px;line-height:1.6}
+.rs-owner .rs-btn-primary{background:var(--rs-gold);color:var(--rs-deep)!important}
+.rs-owner .rs-btn-primary:hover{background:#ffc04a}
+
+.rs-foot{padding:26px 0;color:#7a8c9a;font-size:13px;text-align:center}
+.rs-foot a{font-weight:700;color:var(--rs-navy)}
+
+@media(max-width:900px){
+  .rs-hero{padding:40px 0}
+  .rs-hero-in,.rs-visit-in{grid-template-columns:minmax(0,1fr);gap:32px}
+  .rs-steps{grid-template-columns:minmax(0,1fr)}
+  .rs-section{padding:40px 0}
+}
+@media(max-width:520px){
+  .rs-wrap{padding:0 16px}
+  .rs-top-in{height:64px}
+  .rs-btn-ghost{padding:0 11px;font-size:13px}
+  .rs-actions .rs-btn{flex:1}
+}
+@media(prefers-reduced-motion:reduce){.rs-btn{transition:none}.rs-btn:hover{transform:none}}

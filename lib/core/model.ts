@@ -180,6 +180,8 @@ export type Shop = Settings & {
   id: string; logo: string;
   /** URL of the restaurant's uploaded UPI scanner, or "". */
   payQr?: string;
+  /** The restaurant's own web address, e.g. https://urban-cafe.restroview.in (Hostinger version, owners only). */
+  siteUrl?: string;
   staff: Staff[]; orders: Order[]; bills: Bill[]; loyalty: Record<string, number>; stats: Stats;
   /** Guest ratings of the last 30 days (owner and managers only). */
   ratings?: RatingSummary;

@@ -25,3 +25,15 @@ Thumbs.db
 
 # Database backups (hold customer data)
 backup*.sql
+
+# Hostinger (PHP) version: private settings, local state and generated files
+/hostinger/public_html/app/config.php
+/hostinger/public_html/app/storage/*
+!/hostinger/public_html/app/storage/.htaccess
+/hostinger/public_html/assets/
+/hostinger/public_html/app/views/
+/hostinger/public_html/brand/
+/hostinger/public_html/fonts/
+/hostinger/public_html/icons/
+/hostinger/public_html/images/
+/hostinger/public_html/sw.js

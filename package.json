@@ -17,7 +17,9 @@
     "admin:create": "node scripts/create-admin.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "push:keys": "node scripts/push-keys.mjs"
+    "push:keys": "node scripts/push-keys.mjs",
+    "build:hostinger": "node hostinger/build.mjs",
+    "export:hostinger": "node hostinger/export-cloudflare.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.31.0",
