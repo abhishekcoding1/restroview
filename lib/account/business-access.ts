@@ -1,7 +1,7 @@
 import { db, type User } from "./auth";
-import { parsePricing, planFeatures, trialFeatures } from "../billing/pricing";
+import { parsePricing, planFeatures, PRICING_VERSION, trialFeatures, type Plan, type Pricing } from "../billing/pricing";
 import {
-  ADDON_ONLY, ALL_FEATURES, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
+  ALL_FEATURES, OFF_WHEN_MISSING, effectiveFeatures, FEATURE_KEYS, parseFeatures, startOfDayIST, startOfMonthIST, TRIAL_PLAN, UNIT_KEYS,
   type Bill, type FeatureKey, type Features, type InventoryItem, type Order, type Rating, type SalesRange, type SalesReport, type Settings, type Shop, type Unit,
 } from "../core/model";
 
@@ -66,7 +66,7 @@ export const canOpen = (r: ShopRow, role: string) =>
 /** Keeps only known feature keys, as booleans. Add-on-only modules are never given by default. */
 export const sanitizeFeatures = (v: unknown): Features => {
   const input = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, !ADDON_ONLY.includes(k) && input[k] !== false])) as Features;
+  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, OFF_WHEN_MISSING.includes(k) ? input[k] === true : input[k] !== false])) as Features;
 };
 
 /** Features given to newly registered restaurants, as stored JSON. */
@@ -130,6 +130,7 @@ const DAY = 86400000;
 export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & { role: string }> {
   const now = Date.now();
   const isOwner = role === "Owner";
+  const pricing = row.plan && !onTrial(row) ? await loadPricing() : null;
   const recent = now - DAY, week = now - 7 * DAY;
   const canReview = isOwner || role === "Manager";
   const features = featuresOf(row);
@@ -153,7 +154,8 @@ export async function loadWorkspace(row: ShopRow, role: string): Promise<Shop & 
     role,
     status: stateOf(row, now),
     features,
-    plan: !isOwner ? "" : onTrial(row) ? "Free trial" : row.plan ? (await loadPricing()).plans.find((p) => p.id === row.plan)?.name ?? "" : "",
+    plan: !isOwner ? "" : onTrial(row) ? "Free trial" : (pricing && planOf(pricing, row)?.name) || "",
+    maxTables: pricing ? tableLimit(pricing, row) : 0,
     trialEnds: isOwner && onTrial(row) ? row.expiry_at : 0,
     inventory: canReview && features.inventory ? (stock.results as { id: string; name: string; unit: string; stock: number; low_at: number; updated_at: number }[]).map(toStock) : undefined,
     logo: logoUrl(row),
@@ -230,19 +232,46 @@ export async function homePath(user: User) {
 /** Plans and prices for /pricing, as set by the Super Admin. */
 export async function loadPricing() {
   const row = await db().prepare("SELECT value FROM platform_settings WHERE key = 'pricing'").first<{ value: string }>();
-  return parsePricing(row?.value);
+  const pricing = parsePricing(row?.value);
+  // Pricing saved in an older shape is upgraded once: stored again, with every restaurant on a plan following it.
+  if (row?.value) {
+    let stored: number | null = null;
+    try { stored = Number(JSON.parse(row.value)?.version) || 0; } catch { /* unreadable: leave it as it is */ }
+    if (stored !== null && stored < PRICING_VERSION) await savePricing(pricing);
+  }
+  return pricing;
 }
+
+/** Stores pricing; restaurants always follow their plan, so a changed plan updates everyone on it. */
+export async function savePricing(pricing: Pricing) {
+  const features = (keys: string[]) => JSON.stringify(planFeatures(keys));
+  await db().batch([
+    db().prepare("INSERT INTO platform_settings (key, value) VALUES ('pricing', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(pricing)),
+    ...pricing.plans.map((plan) =>
+      db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(features(plan.features), plan.id)),
+    // Restaurants on the free trial get the trial's modules as they are now.
+    db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(JSON.stringify(trialFeatures(pricing.trial.features)), TRIAL_PLAN),
+  ]);
+}
+
+/** The plan a restaurant is on, as defined today (none on the free trial). */
+export const planOf = (pricing: Pricing, r: { plan?: string | null }): Plan | undefined => (onTrial(r) ? undefined : pricing.plans.find((p) => p.id === r.plan));
+/** Tables a restaurant can use on its plan; 0 = no limit (also on the free trial). */
+export const tableLimit = (pricing: Pricing, r: { plan?: string | null }) => planOf(pricing, r)?.maxTables ?? 0;
 
 /**
  * Plan and features a newly created restaurant starts with. An owner's first restaurant gets the
  * free trial when it is on (active straight away, `trialDays`); otherwise the default plan, else
  * the default features, waiting for approval.
  */
-export async function newShopAccess(first = false): Promise<{ plan: string; features: string; trialDays: number }> {
+export async function newShopAccess(first = false): Promise<{ plan: string; features: string; trialDays: number; free: boolean; maxTables: number }> {
   const pricing = await loadPricing();
-  if (first && pricing.trial.enabled) return { plan: TRIAL_PLAN, features: JSON.stringify(trialFeatures(pricing.trial.features)), trialDays: pricing.trial.days };
+  if (first && pricing.trial.enabled) return { plan: TRIAL_PLAN, features: JSON.stringify(trialFeatures(pricing.trial.features)), trialDays: pricing.trial.days, free: false, maxTables: 0 };
   const plan = pricing.plans.find((p) => p.id === pricing.defaultPlan);
-  return plan ? { plan: plan.id, features: JSON.stringify(planFeatures(plan.features)), trialDays: 0 } : { plan: "", features: await defaultFeatures(), trialDays: 0 };
+  // A free default plan needs no payment, so the restaurant is live straight away.
+  return plan
+    ? { plan: plan.id, features: JSON.stringify(planFeatures(plan.features)), trialDays: 0, free: plan.monthly === 0 && plan.yearly === 0, maxTables: plan.maxTables }
+    : { plan: "", features: await defaultFeatures(), trialDays: 0, free: false, maxTables: 0 };
 }
 
 type StockRow = { id: string; name: string; unit: string; stock: number; low_at: number; updated_at: number };

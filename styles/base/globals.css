@@ -532,3 +532,14 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 .upisetup-num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;margin-top:2px;font-size:13px;font-weight:800;background:#18364a;color:#f4ae1f}
 .upisetup .wide{margin-top:0}
 @media(max-width:670px){.upicard{padding:16px}.upicard-head{align-items:flex-start;flex-wrap:wrap}.upicard-title{flex-basis:calc(100% - 130px)}.upicard-body{grid-template-columns:1fr}.upicard-head>.secondary{width:100%}}
+
+/* ---------- Tables: plan limit ---------- */
+.planlimit{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:18px;border-color:#e3eaf0;background:#f8fafc}
+.planlimit.full{border-color:#f3d6a6;background:#fffaf0}
+.planlimit-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;background:#18364a;color:#f4ae1f}
+.planlimit>div{flex:1;min-width:0}
+.planlimit b{font-size:14.5px}
+.planlimit p{font-size:13px;color:#5d7181;line-height:1.5;margin-top:2px}
+.tablecard.inactive{opacity:.72}
+.tablecard.inactive .qrframe{filter:grayscale(1)}
+@media(max-width:700px){.planlimit{flex-wrap:wrap}.planlimit .smallbtn{width:100%}}

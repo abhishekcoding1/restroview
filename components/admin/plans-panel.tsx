@@ -11,7 +11,7 @@ export type Gateway = { ready: boolean; webhook: boolean };
 const date = (v: number) => (v ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(v) : "—");
 const blankService = (): Service => ({ id: "", name: "New service", tagline: "", price: 0, includes: [], active: true });
 const KIND_LABEL = { plan: "Plan", addon: "Add-on", service: "Service" } as const;
-const blankPlan = (n: number): Plan => ({ id: "", name: `Plan ${n}`, tagline: "", monthly: 0, yearly: 0, features: ["ordering"], extras: [], popular: false, active: true });
+const blankPlan = (n: number): Plan => ({ id: "", name: `Plan ${n}`, tagline: "", monthly: 0, yearly: 0, features: ["ordering"], maxTables: 0, extras: [], popular: false, active: true });
 
 /** Super Admin editor for plans, prices, add-ons and where owners pay. */
 export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }: {
@@ -102,6 +102,8 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
               <label className="field"><span>Monthly price (₹)</span><input type="number" min={0} value={p.monthly} onChange={(e) => setPlan(i, { monthly: Number(e.target.value) })} /></label>
               <label className="field"><span>Yearly price (₹)</span><input type="number" min={0} value={p.yearly} placeholder="0 = not offered" onChange={(e) => setPlan(i, { yearly: Number(e.target.value) })} /></label>
             </div>
+            <label className="field"><span>Tables allowed</span><input type="number" min={0} max={500} value={p.maxTables} placeholder="0 = no limit" onChange={(e) => setPlan(i, { maxTables: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+            <small className="plan-editor-hint">{p.maxTables ? `Restaurants on ${p.name || "this plan"} can use ${p.maxTables} table${p.maxTables === 1 ? "" : "s"}. Extra tables stay but take no orders.` : "0 = no limit on tables."}{!p.monthly && !p.yearly ? " Free plan: owners switch to it themselves, no payment or approval." : ""}</small>
             <small className="plan-editor-hint">{p.yearly ? (yearlySaving(p) ? `Yearly saves ${yearlySaving(p)}% vs monthly.` : "Yearly price is not lower than 12 × monthly.") : "Set a yearly price to offer annual billing."}</small>
             <div className="plan-editor-label">Modules in this plan</div>
             <div className="plan-editor-features">

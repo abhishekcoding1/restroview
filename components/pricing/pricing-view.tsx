@@ -4,8 +4,9 @@ import {
   ArrowRight, ArrowUpRight, BadgeCheck, Boxes, CalendarCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Download, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
   Phone, Puzzle, QrCode as QrIcon, Receipt, Rocket, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
-import { pricingFaqs } from "@/lib/seo/faqs";
-import { ADDON_ONLY, CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
+import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
+import FaqSection from "@/components/layout/faq-section";
+import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
 import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/billing/pricing";
 import { upiLink } from "@/lib/billing/bill";
 import { qrMatrix } from "@/lib/core/qr";
@@ -38,12 +39,17 @@ function loadRazorpay() {
 }
 
 const ICONS: Record<FeatureKey, typeof Gift> = { ordering: ClipboardList, billing: Receipt, loyalty: Gift, staff: Users, branding: Palette, inventory: Boxes, upi: QrIcon, qrdesign: ScanLine };
-/** How the big add-on cards sell each add-on-only module. */
+/** How the big add-on cards sell each module that is sold on its own. */
 const FEATURED: Partial<Record<FeatureKey, { chips: [typeof Gift, string][]; body: string; points: string[] }>> = {
   upi: {
     chips: [[Store, "Counter"], [Smartphone, "UPI app"], [QrIcon, "Scan QR"]],
-    body: "Every plan lets guests pay at your counter. With this add-on, guests can also pay from their phone: they scan your UPI QR or open their UPI app from the bill, straight to your account. You or a manager confirm each payment.",
+    body: "Every plan lets guests pay at your counter. With this, guests can also pay from their phone: they scan your UPI QR or open their UPI app from the bill, straight to your account. You or a manager confirm each payment.",
     points: ["Your UPI ID and your own QR scanner on every bill", "Money goes straight to your bank. RestroView takes no share", "Counter payment stays available too"],
+  },
+  loyalty: {
+    chips: [[Gift, "Stamps"], [Sparkles, "Discounts"], [Users, "Regulars"]],
+    body: "Bring regulars back. Guests collect a stamp on every paid visit and unlock the discount you set.",
+    points: ["A stamp on every paid visit", "You choose the visits needed and the discount", "Works from the same QR menu, no app"],
   },
   qrdesign: {
     chips: [[Palette, "4 designs"], [Sparkles, "Any colour"], [Download, "Print-ready"]],
@@ -99,7 +105,10 @@ export default function PricingView({ published, plans, addons, services, trial,
   // Upgrading means moving to a plan that costs more per month than the active one.
   const activePlan = shop?.status === "Active" ? plans.find((p) => p.id === shop.plan) : undefined;
   const moduleAddons = FEATURE_KEYS.filter((k) => (addons[k] ?? 0) > 0);
-  const featured = moduleAddons.filter((k) => ADDON_ONLY.includes(k)), singles = moduleAddons.filter((k) => !ADDON_ONLY.includes(k));
+  const featured = moduleAddons.filter((k) => !!FEATURED[k]), singles = moduleAddons.filter((k) => !FEATURED[k]);
+  /** "Included in Premium" for a module some plans include. */
+  const inPlans = (k: FeatureKey) => plans.filter((p) => p.features.includes(k)).map((p) => p.name);
+  const isFree = (p: Plan) => !p.monthly && !p.yearly;
   const fromPrice = Math.min(...plans.map((p) => p.monthly).filter((n) => n > 0));
   const trialName = trialLabel(trial.days);
   const trialDaysLeft = shop?.trial ? Math.max(0, Math.ceil((shop.expiryAt - Date.now()) / 86400000)) : 0;
@@ -108,7 +117,7 @@ export default function PricingView({ published, plans, addons, services, trial,
   const addonPrice = (k: FeatureKey) => isOneTime(k) ? `${inr(addons[k] ?? 0)} once` : `+${inr(addons[k] ?? 0)}/mo`;
   const hasAddon = (k: FeatureKey) => (shop?.trial ? shop.addons.includes(k) : !!shop?.features.includes(k));
 
-  const planItem = (p: Plan): Item => ({ kind: "plan", id: p.id, name: p.name, title: `${p.name} plan`, includes: p.features.map((k) => FEATURE_INFO[k].name), amount: priceFor(p, cycleOf(p)), cycle: cycleOf(p), period: cycleOf(p) === "yearly" ? "1 year" : "1 month" });
+  const planItem = (p: Plan): Item => ({ kind: "plan", id: p.id, name: p.name, title: `${p.name} plan`, includes: [...(p.maxTables ? [`${p.maxTables} tables with QR codes`] : []), ...p.features.map((k) => FEATURE_INFO[k].name)], amount: priceFor(p, cycleOf(p)), cycle: cycleOf(p), period: cycleOf(p) === "yearly" ? "1 year" : "1 month" });
   const addonItem = (k: FeatureKey): Item => ({ kind: "addon", id: k, name: FEATURE_INFO[k].name, title: `${FEATURE_INFO[k].name} add-on`, includes: [FEATURE_INFO[k].description], amount: addons[k] ?? 0, cycle: "monthly", period: isOneTime(k) ? "once" : "1 month" });
   const serviceItem = (s: Service): Item => ({ kind: "service", id: s.id, name: s.name, title: s.name, includes: s.includes, amount: s.price, cycle: "monthly", period: "one-time" });
   /** A service this restaurant already booked (paid or confirmed by the team). */
@@ -155,10 +164,12 @@ export default function PricingView({ published, plans, addons, services, trial,
 
   /** The button under a plan: current, waiting, upgrade, switch or choose. */
   const cta = (p: Plan) => {
-    if (viewer === "guest") return <a className="plan-cta" href="/signup">Get started <ArrowRight size={16} /></a>;
+    if (viewer === "guest") return <a className="plan-cta" href="/signup">{isFree(p) ? "Start free" : "Get started"} <ArrowRight size={16} /></a>;
     if (viewer === "admin") return <a className="plan-cta ghost" href="/admin">Manage plans</a>;
     if (owner && !owner.shops.length) return <a className="plan-cta" href="/setup">Finish restaurant setup</a>;
     if (activePlan?.id === p.id) return <span className="plan-cta current"><BadgeCheck size={16} /> Current plan</span>;
+    // A free plan during the free trial would only switch features off: it is offered once the trial ends.
+    if (isFree(p) && shop?.trial && shop.status === "Active") return <span className="plan-cta current muted"><Clock3 size={16} /> After your trial</span>;
     if (pending?.plan_id === p.id) return <span className="plan-cta current"><Clock3 size={16} /> Awaiting activation</span>;
     const upgrade = !!activePlan && p.monthly > activePlan.monthly;
     const verb = !activePlan ? "Choose" : upgrade ? "Upgrade to" : "Switch to";
@@ -272,16 +283,17 @@ export default function PricingView({ published, plans, addons, services, trial,
               <p className="plan-billed">{!price ? "No payment needed" : yearly ? `Billed ${inr(price)} yearly · save ${yearlySaving(p)}%` : cycle === "yearly" ? "Monthly billing only" : "Billed monthly"}</p>
               {cta(p)}
               <ul className="plan-list">
+                <li className="tables"><Grid2X2 size={16} />{p.maxTables ? `${p.maxTables} tables with QR codes` : "Unlimited tables"}</li>
                 {PLAN_FEATURE_KEYS.map((k) => {
                   const on = p.features.includes(k);
                   return <li key={k} className={on ? "" : "off"}>{on ? <Check size={16} strokeWidth={3} /> : <Minus size={16} />}{FEATURE_INFO[k].name}</li>;
                 })}
                 {p.extras.map((x) => <li key={x} className="extra"><Sparkles size={15} />{x}</li>)}
               </ul>
-              {featured.length > 0 && (
+              {moduleAddons.some((k) => !p.features.includes(k)) && (
                 <div className="plan-addons">
                   <small><Puzzle size={13} /> Optional add-ons</small>
-                  <ul>{featured.map((k) => <li key={k}><span>{FEATURE_INFO[k].name}</span><em>{addonPrice(k)}</em></li>)}</ul>
+                  <ul>{moduleAddons.filter((k) => !p.features.includes(k)).map((k) => <li key={k}><span>{FEATURE_INFO[k].name}</span><em>{addonPrice(k)}</em></li>)}</ul>
                 </div>
               )}
             </article>
@@ -295,7 +307,7 @@ export default function PricingView({ published, plans, addons, services, trial,
           <div className="pricing-section-head">
             <span className="pricing-kicker"><Puzzle size={14} /> ADD-ONS</span>
             <h2>Add only what you need</h2>
-            <p>Add-ons are bought separately, on top of any plan. Most are billed monthly; QR card designs are paid once and yours to keep. Your plan stays the same.</p>
+            <p>Need one more thing without moving up a plan? Add it on its own, billed monthly.{(() => { const all = plans.find((p) => moduleAddons.every((k) => p.features.includes(k))); return all ? ` ${all.name} already includes all of them.` : ""; })()}</p>
           </div>
           {featured.map((k) => {
             const Icon = ICONS[k], copy = FEATURED[k], req = FEATURE_INFO[k].requires;
@@ -303,14 +315,14 @@ export default function PricingView({ published, plans, addons, services, trial,
               <article key={k} className={"addon-feature " + k}>
                 <div className="addon-feature-art" aria-hidden="true"><span><Icon size={30} /></span>{copy?.chips.map(([C, label]) => <i key={label}><C size={15} /> {label}</i>)}</div>
                 <div className="addon-feature-body">
-                  <span className="addon-tag">{isOneTime(k) ? "Not in any plan · one-time payment" : "Not in any plan · sold separately"}</span>
+                  <span className="addon-tag">{inPlans(k).length ? `Included in ${inPlans(k).join(" & ")} · or add it on its own` : isOneTime(k) ? "One-time payment" : "Sold separately"}</span>
                   <h3>{FEATURE_INFO[k].name}</h3>
                   <p>{copy?.body ?? FEATURE_INFO[k].description}</p>
                   {copy && <ul>{copy.points.map((x) => <li key={x}><Check size={15} strokeWidth={3} /> {x}</li>)}</ul>}
                 </div>
                 <div className="addon-feature-buy">
                   <div className="plan-price"><b>{inr(addons[k] ?? 0)}</b><span>{isOneTime(k) ? " once" : "/month"}</span></div>
-                  <small>{req ? `Needs ${FEATURE_INFO[req].name} (in every plan)` : "Works with every plan"}</small>
+                  <small>{req ? `Needs ${FEATURE_INFO[req].name}${plans.every((p) => p.features.includes(req)) ? " (in every plan)" : ""}` : "Works with every plan"}</small>
                   {extraCta(addonItem(k), hasAddon(k))}
                   {shop?.trial && !hasAddon(k) && <small className="addon-trial-note">On in your free trial. Buy it to keep it afterwards.</small>}
                 </div>
@@ -368,10 +380,10 @@ export default function PricingView({ published, plans, addons, services, trial,
           <table>
             <thead><tr><th>Module</th>{plans.map((p) => <th key={p.id} className={p.popular ? "popular" : ""}>{p.name}<small>{priceOf(p) ? `${inr(cycleOf(p) === "yearly" ? Math.round(priceOf(p) / 12) : priceOf(p))}/mo` : "Free"}</small></th>)}</tr></thead>
             <tbody>
+              <tr><td><Grid2X2 size={17} /> <b>Tables with QR codes</b><small>How many tables can take orders.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-text">{p.maxTables ? p.maxTables : "Unlimited"}</span></td>)}</tr>
               {CORE_FEATURES.map((c, i) => { const Icon = CORE_ICONS[i]; return <tr key={c.name}><td><Icon size={17} /> <b>{c.name}</b></td>{plans.map((p) => <td key={p.id}><Check className="yes" size={18} strokeWidth={3} /></td>)}</tr>; })}
               <tr><td><Store size={17} /> <b>Counter payments</b><small>Guests pay at your counter; you or a manager mark the bill paid.</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes("billing") ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>
-              {PLAN_FEATURE_KEYS.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>{FEATURE_INFO[k].description}</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes(k) ? <Check className="yes" size={18} strokeWidth={3} /> : <Minus className="no" size={18} />}</td>)}</tr>; })}
-              {featured.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>Sold separately as an add-on.</small></td>{plans.map((p) => <td key={p.id}><span className="compare-addon">{addonPrice(k)}</span></td>)}</tr>; })}
+              {PLAN_FEATURE_KEYS.map((k) => { const Icon = ICONS[k]; return <tr key={k}><td><Icon size={17} /> <b>{FEATURE_INFO[k].name}</b><small>{FEATURE_INFO[k].description}</small></td>{plans.map((p) => <td key={p.id}>{p.features.includes(k) ? <Check className="yes" size={18} strokeWidth={3} /> : (addons[k] ?? 0) > 0 ? <span className="compare-addon">{addonPrice(k)}</span> : <Minus className="no" size={18} />}</td>)}</tr>; })}
             </tbody>
           </table>
         </div>
@@ -381,7 +393,7 @@ export default function PricingView({ published, plans, addons, services, trial,
         <h2>How it works</h2>
         <ol style={{ ["--n" as string]: trial.enabled ? 4 : 3 }}>
           {trial.enabled && <li><span><Gift size={20} /></span><b>Start free</b><p>Sign up and use every feature free for {trialName}. No payment, no waiting for approval.</p></li>}
-          <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Pick monthly or yearly billing. Add extras like UPI &amp; QR payments or QR card designs whenever you need them.</p></li>
+          <li><span><Crown size={20} /></span><b>Choose a plan</b><p>Stay on the free Basic plan, or pick a paid plan, monthly or yearly. Add UPI &amp; QR payments or visit rewards on their own whenever you need them.</p></li>
           {payment?.online
             ? <li><span><Wallet size={20} /></span><b>Pay online</b><p>Pay securely by card, UPI or netbanking through Razorpay.</p></li>
             : <li><span><Wallet size={20} /></span><b>Pay at checkout</b><p>Scan the UPI QR at checkout and tap “I&apos;ve paid”. That&apos;s it.</p></li>}
@@ -389,21 +401,32 @@ export default function PricingView({ published, plans, addons, services, trial,
         </ol>
       </section>
 
-      <section className="landing-wrap pricing-faq">
-        <h2>Questions</h2>
-        {pricingFaqs(trial.enabled ? trialName : null).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-        <details><summary>How do I pay for an add-on or a service?</summary><p>Tap “Buy now” or “Buy once” on the add-on or “Pay &amp; book” on the service, and pay in the checkout. {payment?.online ? "An add-on switches on right after the payment goes through." : "Once we verify the payment, an add-on switches on and our team calls you to start a service."}</p></details>
-      </section>
+      <FaqSection className="pricing-faq" title="Questions about plans and payment" intro="Plans, add-ons, the free trial and what happens when a plan ends." items={pricingFaqs(trial.enabled ? trialName : null, freePlanOf(plans))} cta={viewer === "guest" ? { href: "/signup", label: trial.enabled ? "Start free" : "Create your restaurant" } : { href: "/dashboard", label: "Open your dashboard" }}>
+        <details><summary>How do I pay for an add-on or a service?</summary><div className="faq-answer"><p>Tap “Buy now” or “Buy once” on the add-on or “Pay &amp; book” on the service, and pay in the checkout. {payment?.online ? "An add-on switches on right after the payment goes through." : "Once we verify the payment, an add-on switches on and our team calls you to start a service."}</p></div></details>
+      </FaqSection>
 
       {choice && shop && (
         <div className="modalback" onClick={() => !busy && setChoice(null)}>
           <section className="modal pricing-modal" role="dialog" aria-modal="true" aria-label={choice.title} onClick={(e) => e.stopPropagation()}>
-            <div className="modalhead"><h2>{sent ? sentTitle : choice.callback ? "Request a call back" : "Checkout"}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
+            <div className="modalhead"><h2>{sent ? sentTitle : choice.callback ? "Request a call back" : choice.kind === "plan" && !choice.amount ? "Switch to a free plan" : "Checkout"}</h2><button className="iconbutton" onClick={() => setChoice(null)} aria-label="Close"><X /></button></div>
             {sent ? (
               <div className="pricing-sent">
                 <CheckCircle2 size={44} />
                 <p>{sent}</p>
                 <a className="primary wide" href="/dashboard">Back to dashboard</a>
+              </div>
+            ) : choice.kind === "plan" && !choice.amount ? (
+              <div className="free-plan-panel">
+                <p>Move <b>{shop.name}</b> to the free <b>{choice.name}</b> plan. No payment needed: it switches on right away.</p>
+                <ul>{choice.includes.map((x) => <li key={x}><Check size={15} strokeWidth={3} /> {x}</li>)}</ul>
+                {activePlan && activePlan.monthly > 0 && <p className="free-plan-warn">Your {activePlan.name} plan ends today, and modules not in {choice.name} switch off.</p>}
+                {error && <p className="error" role="alert">{error}</p>}
+                <button className="plan-cta upgrade" disabled={busy} onClick={async () => {
+                  if (await send("request", { kind: "plan", plan: choice.id, cycle: "monthly" })) {
+                    setSentTitle(`You're on ${choice.name}`);
+                    setSent(`${shop.name} is now on the free ${choice.name} plan. You can upgrade whenever you need more.`);
+                  }
+                }}>{busy ? "Switching…" : `Switch to ${choice.name} · Free`}</button>
               </div>
             ) : (
               <CheckoutPanel

@@ -2,7 +2,7 @@ import {
   clean, db, destroyAllSessions, getUser, hashPassword, json, normalizeEmail, sameOrigin, temporaryPassword, validEmail, validPassword, type User,
 } from "@/lib/account/auth";
 import {
-  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadSales, loadWorkspace, logoUrl, myShops, parseSettings, payQrUrl,
+  canOpen, canSetUp, ensureActive, featuresOf, getShop, isActive, isValidAccent, loadPricing, loadSales, loadWorkspace, logoUrl, myShops, onTrial, parseSettings, payQrUrl, tableLimit,
   stateOf, toBill, toOrder, type ShopRow,
 } from "@/lib/account/business-access";
 import { isValidImage } from "@/lib/core/images";
@@ -45,6 +45,11 @@ async function lookup(token: string) {
   }
   const settings = parseSettings(row.settings);
   const table = settings.tables.find((t) => t.token === token) ?? fail("This table is no longer available.");
+  // On a plan with a table limit (the free plan), only the first tables take orders.
+  if (row.plan && !onTrial(row)) {
+    const limit = tableLimit(await loadPricing(), row);
+    if (limit && settings.tables.indexOf(table) >= limit) fail("This table's QR code is not active on the restaurant's current plan. Please order with the staff.");
+  }
   return { row, settings, table, preview };
 }
 
@@ -351,10 +356,15 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
         return {};
       });
 
-    case "addTable":
+    case "addTable": {
       // One named table, or many at once ("Table 03" … "Table 102"), each with its own QR code.
+      const limit = tableLimit(await loadPricing(), row);
       return editSettings(row.id, (s) => {
         const count = Math.floor(num(p.count, 1, MAX_TABLES, 1));
+        if (limit && s.tables.length + count > limit) {
+          const left = Math.max(0, limit - s.tables.length);
+          fail(left ? `Your plan includes ${limit} tables, so you can add ${left} more. Upgrade your plan for more tables.` : `Your plan includes ${limit} tables. Upgrade your plan to add more.`);
+        }
         const room = MAX_TABLES - s.tables.length;
         if (room <= 0) fail(`You can have up to ${MAX_TABLES} tables.`);
         if (count > room) fail(`You can add ${room} more table${room === 1 ? "" : "s"} (limit ${MAX_TABLES}).`);
@@ -378,6 +388,7 @@ async function ownerAction(p: Record<string, unknown>, row: ShopRow, owner: User
           result: { notice: tables.length === 1 ? `${tables[0].name} and its QR code are ready` : `${tables.length} tables and QR codes created` },
         };
       });
+    }
 
     case "removeTable":
       return editSettings(row.id, (s) => {

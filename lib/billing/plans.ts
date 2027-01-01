@@ -2,7 +2,7 @@
 import { db } from "../account/auth";
 import { dayEndIndia, loadPricing, ownFeatures, parseAddons, type ShopRow } from "../account/business-access";
 import { FEATURE_INFO, FEATURE_KEYS, uid, type FeatureKey, type Features } from "../core/model";
-import { planFeatures, type PlanRequest } from "./pricing";
+import { FREE_FOREVER, planFeatures, type PlanRequest } from "./pricing";
 
 const DAY = 86400000;
 const istDate = (t: number) => new Date(t + 19800000).toISOString().slice(0, 10);
@@ -36,8 +36,11 @@ export async function activateRequest(request: PlanRequest, a: Activation) {
   if (!row) return false;
   if (request.kind === "addon" || request.kind === "service") return activateExtra(request, row, a);
   const yearly = request.cycle === "yearly";
-  const from = Math.max(a.now, row.access_status === "active" ? row.expiry_at : 0);
-  const expiry = dayEndIndia(istDate(from + (yearly ? 365 : 30) * DAY));
+  // A free plan never runs out. A paid plan starts after the current paid period (or trial), but
+  // straight away when moving up from a free plan.
+  const free = request.amount === 0;
+  const from = Math.max(a.now, row.access_status === "active" && row.expiry_at < FREE_FOREVER ? row.expiry_at : 0);
+  const expiry = free ? FREE_FOREVER : dayEndIndia(istDate(from + (yearly ? 365 : 30) * DAY));
   const fee = Math.round(yearly ? request.amount / 12 : request.amount);
   // Use the plan as it is defined today; fall back to what it included when requested.
   const current = (await loadPricing()).plans.find((x) => x.id === request.plan_id);

@@ -1,5 +1,6 @@
 import { clean, db, getUser, json, sameOrigin } from "@/lib/account/auth";
 import { dayEndIndia, isValidAccent, newShopAccess } from "@/lib/account/business-access";
+import { FREE_FOREVER } from "@/lib/billing/pricing";
 import { isValidImage } from "@/lib/core/images";
 import { DEFAULT_ACCENT, makeSettings, uid, type Table } from "@/lib/core/model";
 
@@ -26,15 +27,17 @@ export async function POST(req: Request) {
     const accent = isValidAccent(p.accent) ? String(p.accent) : DEFAULT_ACCENT;
     const logo = typeof p.logo === "string" ? p.logo : "";
     if (logo && !isValidImage(logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 180 KB." }, 400);
-    const count = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
+    const wanted = Math.max(0, Math.min(MAX_SETUP_TABLES, Math.floor(Number(p.tables) || 0)));
 
     const already = await db().prepare("SELECT 1 FROM shops WHERE owner_id = ?").bind(user.id).first();
     if (already) return json({ redirect: "/dashboard" }, 200);
+    const access = await newShopAccess(true);
+    // A plan with a table limit (the free plan) starts with at most that many tables.
+    const count = access.maxTables ? Math.min(wanted, access.maxTables) : wanted;
 
     const tables: Table[] = Array.from({ length: count }, (_, i) => ({ id: uid(), name: "Table " + String(i + 1).padStart(2, "0"), seats: 0, token: uid() }));
     const settings = { ...makeSettings(name, user.name, address, phone, accent), tables };
     const shopId = uid();
-    const access = await newShopAccess(true);
     const now = Date.now();
     // The trial runs to the end of its last day, India time; today counts as day 1.
     const trialEnd = access.trialDays ? dayEndIndia(new Date(now + 19800000 + (access.trialDays - 1) * 86400000).toISOString().slice(0, 10)) : 0;
@@ -43,7 +46,7 @@ export async function POST(req: Request) {
       db().prepare(
         `INSERT INTO shops (id, owner_id, settings, logo, features, plan, access_status, expiry_at, created_at)
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM shops WHERE owner_id = ?)`,
-      ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, trialEnd ? "active" : "pending", trialEnd, now, user.id),
+      ).bind(shopId, user.id, JSON.stringify(settings), logo, access.features, access.plan, trialEnd || access.free ? "active" : "pending", trialEnd || (access.free ? FREE_FOREVER : 0), now, user.id),
       ...(trialEnd ? [db().prepare("INSERT INTO access_events (id, shop, action, recorded_at, note, actor) SELECT ?, ?, 'free trial', ?, ?, ? WHERE EXISTS (SELECT 1 FROM shops WHERE id = ?)")
         .bind(uid(), shopId, now, `${access.trialDays}-day free trial started`, user.id, shopId)] : []),
       // All table links in one statement (D1 limits queries per request).

@@ -1,8 +1,8 @@
 import { clean, db, destroyAllSessions, getUser, hashPassword, issueResetLink, json, sameOrigin, temporaryPassword } from "@/lib/account/auth";
-import { dayEndIndia, defaultFeatures, loadPricing, ownFeatures, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/account/business-access";
+import { dayEndIndia, defaultFeatures, loadPricing, savePricing, ownFeatures, parseAddons, platformQrUrl, sanitizeFeatures, SHOP_COLUMNS, summarize, type ShopRow } from "@/lib/account/business-access";
 import { activateRequest, describeChange } from "@/lib/billing/plans";
-import { planFeatures, priceFor, sanitizePricing, trialFeatures, type PlanRequest } from "@/lib/billing/pricing";
-import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, TRIAL_PLAN, type FeatureKey } from "@/lib/core/model";
+import { planFeatures, priceFor, sanitizePricing, type PlanRequest } from "@/lib/billing/pricing";
+import { parseFeatures, uid, FEATURE_INFO, FEATURE_KEYS, type FeatureKey } from "@/lib/core/model";
 import { isValidImage } from "@/lib/core/images";
 import { razorpayKeys } from "@/lib/billing/razorpay";
 
@@ -112,15 +112,7 @@ export async function POST(req: Request) {
       const pricing = sanitizePricing(p.pricing);
       if (typeof pricing === "string") return json({ error: pricing }, 400);
       if (pricing.payment.online && !razorpayKeys()) return json({ error: "Add your Razorpay keys before turning on online payments." }, 400);
-      const features = (keys: string[]) => JSON.stringify(planFeatures(keys));
-      await db().batch([
-        db().prepare("INSERT INTO platform_settings (key, value) VALUES ('pricing', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(pricing)),
-        // Restaurants always follow their plan: a changed plan updates everyone on it.
-        ...pricing.plans.map((plan) =>
-          db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(features(plan.features), plan.id)),
-        // Restaurants on the free trial get the trial's modules as they are now.
-        db().prepare("UPDATE shops SET features = ?1, version = version + 1 WHERE plan = ?2 AND features <> ?1").bind(JSON.stringify(trialFeatures(pricing.trial.features)), TRIAL_PLAN),
-      ]);
+      await savePricing(pricing);
       return json(await snapshot());
     }
 

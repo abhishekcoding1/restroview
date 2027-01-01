@@ -1,4 +1,4 @@
-import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck, MapPin} from "lucide-react";
+import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck} from "lucide-react";
 import {getUser} from "@/lib/account/auth";
 import {loadPricing} from "@/lib/account/business-access";
 import {FEATURE_INFO,type FeatureKey} from "@/lib/core/model";
@@ -9,14 +9,13 @@ import Workspace from "@/components/workspace/workspace";
 import {HeroStage,LiveRegions} from "@/components/landing/motion";
 import {BillArt,FlowLine,KitchenArt,QrSvg,ScanArt,TableTent} from "@/components/landing/art";
 import JsonLd from "@/components/seo/json-ld";
-import {LOCATIONS} from "@/lib/seo/locations";
-import {homeFaqs} from "@/lib/seo/faqs";
+import {freePlanOf,homeFaqs} from "@/lib/seo/faqs";
+import FaqSection from "@/components/layout/faq-section";
 import {SITE_URL} from "@/lib/seo/site";
 import {faqSchema,graph,organizationSchema,softwareSchema,websiteSchema} from "@/lib/seo/schema";
 import type {Metadata} from "next";
 import "@/styles/marketing/landing.css";
 import "@/styles/marketing/landing-3d.css";
-import "@/styles/marketing/seo-pages.css";
 export const dynamic = "force-dynamic";
 
 /** Static on purpose so it lands in <head>. A guest's table menu (/?t=…) is kept out of search by robots.txt and an X-Robots-Tag header (worker/index.ts). */
@@ -24,15 +23,6 @@ export const metadata:Metadata={alternates:{canonical:"/"}};
 
 /** QR codes on this page open the live site, so a curious visitor can scan them. */
 const DEMO_LINK = SITE_URL+"/";
-
-const PLACE_LINES:Record<string,string>={Batala:"Cafés, dhabas, sweet shops and family restaurants.",Amritsar:"Busy restaurants serving locals and visitors.",Punjab:"From highway dhabas to city cafés."};
-
-/** Where we focus: Batala, Amritsar and Punjab, each with its own page. */
-function LocalSection(){
- return <section id="locations" className="lx-section lx-local"><div className="landing-wrap lx-local-grid">
-  <div className="lx-local-copy"><span className="lx-local-kicker"><MapPin size={14}/> BATALA · AMRITSAR · PUNJAB</span><h2>Built for restaurants in Batala and Amritsar.</h2><p>RestroView works for restaurants anywhere in India, and it is built around how restaurants, cafés and dhabas in Punjab really run: full family tables, a counter where guests pay, and owners who want the day&apos;s sales on their phone.</p></div>
-  <ul className="lx-local-list" data-live>{LOCATIONS.map((l,i)=><li key={l.slug} style={{"--i":i} as React.CSSProperties}><a href={"/"+l.slug}><span className="lx-local-pin"><MapPin size={20}/></span><div><b>{l.place}</b><small>{PLACE_LINES[l.place]??l.intro}</small></div><ArrowRight size={18}/></a></li>)}</ul>
- </div></section>}
 
 /** The hero scene: table QR, the guest's phone and the kitchen dashboard, linked by the order's route. */
 function Scene(){return <HeroStage><div className="lx-scene">
@@ -79,7 +69,7 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
   const trial=pricing.trial.enabled?pricing.trial:null;
   const trialName=trial?trialLabel(trial.days):"";
   const fromPrice=pricing.published?Math.min(...pricing.plans.filter(p=>p.active&&p.monthly>0).map(p=>p.monthly)):0;
-  const faqs=homeFaqs(trial?trialName:null,Number.isFinite(fromPrice)?fromPrice:0);
+  const faqs=homeFaqs(trial?trialName:null,Number.isFinite(fromPrice)?fromPrice:0,pricing.published?freePlanOf(pricing.plans):null);
   return <div className="landing lx">
   <MarketingHeader signedIn={!!user} superAdmin={admin}/>
   <LiveRegions/>
@@ -110,9 +100,8 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
 
   {trial&&<TrialSection days={trial.days} features={trial.features} from={Number.isFinite(fromPrice)?fromPrice:0} cta={destination}/>}
 
-  <LocalSection/>
 
-  <section className="landing-wrap seo-faq" id="faq"><h2>Questions restaurant owners ask</h2>{faqs.map(f=><details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}</section>
+  <FaqSection id="faq" title="Questions restaurant owners ask" intro="How RestroView works, what it costs and how your guests pay. Tap a question to see the answer." items={faqs} cta={{href:"/pricing",label:"See plans and prices"}}/>
 
   <section className="lx-end"><div className="landing-wrap"><div className="lx-end-inner"><div className="lx-end-copy"><h2>Ready for a smarter dining experience?</h2><p>{trial?"Start free today. Your restaurant is live in minutes, with every feature for "+trialName+".":"Apply for restaurant access and create your first QR menu after approval."}</p><a href={destination} className="lx-btn-gold">{user?"Go to dashboard":trial?"Start my free "+(trialName==="1 month"?"month":"trial"):"Register your restaurant"}<ArrowRight size={18}/></a></div><div className="lx-end-art" aria-hidden="true"><div className="lx-rings"><i/><i/><i/></div><div className="lx-end-qr"><QrSvg value={DEMO_LINK}/></div></div></div></div></section>
   </main><MarketingFooter signedIn={!!user}/>

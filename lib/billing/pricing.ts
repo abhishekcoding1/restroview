@@ -13,6 +13,8 @@ export type Plan = {
   /** Rupees per year; 0 = yearly billing not offered. */
   yearly: number;
   features: FeatureKey[];
+  /** Tables the restaurant can use on this plan; 0 = no limit. */
+  maxTables: number;
   /** Extra selling points shown as bullets, e.g. "Priority WhatsApp support". */
   extras: string[];
   popular: boolean;
@@ -31,6 +33,8 @@ export type Service = {
 };
 
 export type Pricing = {
+  /** Shape of the stored pricing; older saved pricing is upgraded when read (see sanitizePricing). */
+  version: number;
   published: boolean;
   plans: Plan[];
   /** Monthly price of each module bought on its own (0 = not sold separately). */
@@ -65,20 +69,34 @@ export type PlanRequest = {
   created_at: number; resolved_at: number; method: "upi" | "razorpay"; gateway_order?: string; gateway_payment?: string;
 };
 
-/** Table QR cards made by our designer, for owners who want more than the ready-made designs. */
+/** Table QR cards made by our designer. Kept for the Super Admin to switch on; off by default. */
 const QR_DESIGN_SERVICE: Service = {
   id: "qr-design", name: "Custom QR card design", tagline: "Our designer creates table QR cards that match your restaurant.", price: 999,
-  includes: ["Design in your logo, colours & style", "Print-ready files for every table", "Two rounds of changes"], active: true,
+  includes: ["Design in your logo, colours & style", "Print-ready files for every table", "Two rounds of changes"], active: false,
 };
 
+/** The current shape of stored pricing. */
+export const PRICING_VERSION = 2;
+/** The free plan every restaurant can use: two tables, QR ordering and counter billing. */
+const BASIC_PLAN: Plan = {
+  id: "basic", name: "Basic", tagline: "Start free: QR ordering and counter billing for 2 tables.", monthly: 0, yearly: 0,
+  features: ["ordering", "billing"], maxTables: 2, extras: ["Free for as long as you like"], popular: false, active: true,
+};
+/** Modules sold on their own (everything else comes with a plan). */
+export const SINGLE_ADDONS: readonly FeatureKey[] = ["upi", "loyalty"];
+/** Access end date of a free plan: it never runs out. */
+export const FREE_FOREVER = Date.UTC(2099, 11, 31, 18, 29, 59);
+
 export const DEFAULT_PRICING: Pricing = {
+  version: PRICING_VERSION,
   published: false,
   plans: [
-    { id: "starter", name: "Starter", tagline: "Digital menu and QR ordering for a small café.", monthly: 499, yearly: 4990, features: ["ordering", "billing", "branding"], extras: ["Unlimited menu items", "Your logo & colours on the menu"], popular: false, active: true },
-    { id: "medium", name: "Medium", tagline: "Everything a busy restaurant needs to run the floor.", monthly: 999, yearly: 9990, features: ["ordering", "billing", "staff", "branding"], extras: ["Staff logins for kitchen & waiters", "Priority support"], popular: true, active: true },
-    { id: "premium", name: "Premium", tagline: "All modules, including visit rewards and inventory.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding", "inventory"], extras: ["Visit rewards & loyalty", "Inventory & recipes", "Dedicated onboarding call"], popular: false, active: true },
+    BASIC_PLAN,
+    { id: "starter", name: "Starter", tagline: "Digital menu and QR ordering for a small café.", monthly: 499, yearly: 4990, features: ["ordering", "billing", "branding"], maxTables: 0, extras: ["Unlimited tables & menu items", "Your logo & colours on the menu"], popular: false, active: true },
+    { id: "medium", name: "Medium", tagline: "Everything a busy restaurant needs to run the floor.", monthly: 999, yearly: 9990, features: ["ordering", "billing", "staff", "branding"], maxTables: 0, extras: ["Staff logins for kitchen & waiters", "Priority support"], popular: true, active: true },
+    { id: "premium", name: "Premium", tagline: "Every module, including UPI payments, visit rewards and inventory.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding", "inventory", "upi", "qrdesign"], maxTables: 0, extras: ["UPI & QR payments included", "QR card designs included", "Dedicated onboarding call"], popular: false, active: true },
   ],
-  addons: { ordering: 299, billing: 199, loyalty: 249, staff: 199, branding: 149, inventory: 299, upi: 199, qrdesign: 149 },
+  addons: { ordering: 0, billing: 0, loyalty: 249, staff: 0, branding: 0, inventory: 0, upi: 199, qrdesign: 0 },
   services: [
     {
       id: "website", name: "Website development", tagline: "Your restaurant's own website, designed and launched by our team.", price: 4999,
@@ -111,6 +129,7 @@ export function sanitizePricing(v: unknown): Pricing | string {
     plans.push({
       id, name, tagline: text(r.tagline, 120), monthly: num(r.monthly), yearly: num(r.yearly),
       features: PLAN_FEATURE_KEYS.filter((k) => Array.isArray(r.features) && r.features.includes(k)),
+      maxTables: Math.floor(num(r.maxTables, 500)),
       extras: (Array.isArray(r.extras) ? r.extras : []).map((x) => text(x, 80)).filter(Boolean).slice(0, 8),
       popular: r.popular === true, active: r.active !== false,
     });
@@ -152,7 +171,15 @@ export function sanitizePricing(v: unknown): Pricing | string {
     enabled: t.enabled === true, days: Math.max(1, Math.min(90, Math.round(Number(t.days) || 30))),
     features: FEATURE_KEYS.filter((k) => Array.isArray(t.features) && t.features.includes(k)),
   };
-  const pricing: Pricing = { published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan, trial };
+  // Version 2: a free Basic plan (2 tables), Premium includes every module, and only UPI & QR
+  // payments and visit rewards are sold on their own. The QR designer service starts switched off.
+  if ((Number(p.version) || 0) < 2 && Array.isArray(p.plans)) {
+    if (!plans.some((x) => x.monthly === 0 && x.yearly === 0)) plans.unshift({ ...BASIC_PLAN, features: [...BASIC_PLAN.features] });
+    for (const plan of plans) if (plan.id === "premium") plan.features = PLAN_FEATURE_KEYS.filter((k) => k === "upi" || k === "qrdesign" || plan.features.includes(k));
+    for (const k of FEATURE_KEYS) if (!SINGLE_ADDONS.includes(k)) addons[k] = 0;
+    for (const s of services) if (s.id === QR_DESIGN_SERVICE.id) s.active = false;
+  }
+  const pricing: Pricing = { version: PRICING_VERSION, published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan, trial };
   if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
   return pricing;
 }

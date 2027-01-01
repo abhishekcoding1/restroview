@@ -8,6 +8,7 @@ import { breadcrumbSchema, faqSchema, graph, localServiceSchema, organizationSch
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import { QrSvg } from "@/components/landing/art";
 import JsonLd from "./json-ld";
+import FaqSection from "@/components/layout/faq-section";
 
 const FEATURES = [
   [ScanLine, "QR menu on every table", "Each table gets its own QR code. Guests scan and see your menu, no app needed."],
@@ -112,10 +113,7 @@ export default async function LocationPage({ location: l }: { location: Location
           </div>
         </section>
 
-        <section className="landing-wrap seo-faq">
-          <h2>Questions from restaurant owners {l.inPlace}</h2>
-          {faqs.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-        </section>
+        <FaqSection title={`Questions from restaurant owners ${l.inPlace}`} intro={`What restaurants, cafés and dhabas ${l.inPlace} ask before they start with RestroView.`} items={faqs} cta={{ href: "/signup", label: trial ? "Start free" : "Create your restaurant" }} />
 
         <section className="lx-end"><div className="landing-wrap"><div className="lx-end-inner"><div className="lx-end-copy">
           <h2>Bring QR ordering to your restaurant {l.inPlace}</h2>

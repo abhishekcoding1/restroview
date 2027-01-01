@@ -99,6 +99,13 @@ async function chosen(pricing: Pricing, p: Record<string, unknown>, shopId: stri
   if (!plan) return "This plan is no longer available.";
   const cycle = p.cycle === "yearly" ? "yearly" : "monthly";
   if (cycle === "yearly" && !plan.yearly) return "Yearly billing is not offered for this plan.";
+  if (!priceFor(plan, cycle)) {
+    // A free plan switches on at once. During the free trial it would only take features away.
+    const shop = await db().prepare("SELECT plan, access_status, expiry_at FROM shops WHERE id = ?").bind(shopId).first<Pick<ShopRow, "plan" | "access_status" | "expiry_at">>();
+    if (shop && ["suspended", "rejected"].includes(shop.access_status)) return "This restaurant is not available right now. Please contact RestroView.";
+    if (shop && onTrial(shop) && stateOf(shop) === "Active") return `Your free trial is still running with every feature on. You can move to ${plan.name} when it ends.`;
+    if (shop?.plan === plan.id && stateOf(shop) === "Active") return `This restaurant is already on ${plan.name}.`;
+  }
   return { ...base, kind: "plan", plan_id: plan.id, plan_name: plan.name, cycle, amount: Math.round(priceFor(plan, cycle) * 100), features: JSON.stringify(plan.features) };
 }
 
@@ -145,6 +152,17 @@ export async function POST(req: Request) {
     if (p.action === "checkout") return await checkout(pricing, user, shopId, request);
 
     const now = Date.now();
+    if (request.kind === "plan" && request.amount === 0) {
+      // Free plan: no payment to verify, so it is activated straight away.
+      const id = uid();
+      await db().prepare(
+        `INSERT INTO plan_requests (id, shop, kind, plan_id, plan_name, cycle, amount, features, reference, created_at)
+         VALUES (?, ?, 'plan', ?, ?, 'monthly', 0, ?, '', ?)`,
+      ).bind(id, shopId, request.plan_id, request.plan_name, request.features, now).run();
+      const row = await db().prepare("SELECT * FROM plan_requests WHERE id = ?").bind(id).first<PlanRequest>();
+      if (row) await activateRequest(row, { actor: user.id, paid: 0, reference: "", note: "Free plan chosen by the owner", now });
+      return json({ ...(await ownerState(user.id)), activated: true }, 201);
+    }
     // One open plan request per restaurant (a new choice replaces it); add-ons and services are one per item.
     const replaces = request.kind === "plan"
       ? db().prepare("UPDATE plan_requests SET status = 'cancelled', resolved_at = ? WHERE shop = ? AND kind = 'plan' AND status = 'pending'").bind(now, shopId)

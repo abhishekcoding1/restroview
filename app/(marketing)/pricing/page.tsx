@@ -4,7 +4,7 @@ import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-
 import PricingView from "@/components/pricing/pricing-view";
 import JsonLd from "@/components/seo/json-ld";
 import { pageMetadata } from "@/lib/seo/metadata";
-import { pricingFaqs } from "@/lib/seo/faqs";
+import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
 import { breadcrumbSchema, faqSchema, graph, softwareSchema } from "@/lib/seo/schema";
 import { trialLabel } from "@/lib/billing/pricing";
 import "@/styles/marketing/landing.css";
@@ -36,7 +36,7 @@ export default async function Pricing() {
         />
       </main>
       <MarketingFooter signedIn={!!user} />
-      <JsonLd data={graph(softwareSchema(pricing), faqSchema(pricingFaqs(pricing.trial.enabled ? trialLabel(pricing.trial.days) : null)), breadcrumbSchema([["Home", "/"], ["Pricing", "/pricing"]]))} />
+      <JsonLd data={graph(softwareSchema(pricing), faqSchema(pricingFaqs(pricing.trial.enabled ? trialLabel(pricing.trial.days) : null, pricing.published ? freePlanOf(pricing.plans) : null)), breadcrumbSchema([["Home", "/"], ["Pricing", "/pricing"]]))} />
     </div>
   );
 }
