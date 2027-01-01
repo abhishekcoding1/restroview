@@ -42,7 +42,7 @@
 .setup-field{margin-top:16px}
 .setup-field>span{font-weight:650}
 .setup-input{display:flex;align-items:center;gap:10px;border:1.5px solid #dce5ec;border-radius:12px;padding:0 14px;background:#fbfcfd;transition:border-color .2s,box-shadow .2s,background .2s}
-.setup-input:focus-within{border-color:var(--rv-gold);background:#fff;box-shadow:0 0 0 4px #f4ae1f26}
+.setup-input:focus-within{border-color:var(--rv-gold);background:#fff}
 .setup-input svg{color:#8a9cab;flex-shrink:0}
 .setup-input:focus-within svg{color:var(--rv-gold-deep)}
 .setup-input input{border:0!important;box-shadow:none!important;outline:0;background:transparent;padding:14px 0;font-size:15px;flex:1;min-width:0}

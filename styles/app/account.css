@@ -61,7 +61,7 @@
 .auth-form .field{margin-top:14px}
 .auth-form .field>span{font-weight:650}
 .auth-input{position:relative;display:flex;align-items:center;gap:10px;border:1.5px solid #dce5ec;border-radius:12px;padding:0 14px;background:#fbfcfd;transition:border-color .2s,box-shadow .2s,background .2s}
-.auth-input:focus-within{border-color:var(--rv-gold);background:#fff;box-shadow:0 0 0 4px #f4ae1f26}
+.auth-input:focus-within{border-color:var(--rv-gold);background:#fff}
 .auth-input>svg{color:#8a9cab;flex-shrink:0}
 .auth-input:focus-within>svg{color:var(--rv-gold-deep)}
 .auth-input input{border:0!important;box-shadow:none!important;outline:0;background:transparent;padding:13px 0;font-size:15px;flex:1;min-width:0;align-self:stretch}

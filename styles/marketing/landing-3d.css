@@ -5,7 +5,7 @@
 .lx{--deep:#0b2a43;--night:#071d2f;--navy:#18364a;--gold:#f4ae1f;--gold-2:#e69910;--gold-3:#c98209;--gold-ink:#9c6008;--slate:#5d7182;--line:#e3eaf0;--ease:cubic-bezier(.16,1,.3,1)}
 .lx ::selection{background:#f4ae1f55;color:#0b2a43}
 .lx h1,.lx h2,.lx h3{text-wrap:balance}
-.lx :focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:10px}
+.lx :focus-visible:not(input,select,textarea){outline:3px solid var(--gold);outline-offset:3px;border-radius:10px}
 
 /* Buttons */
 .lx-btn-gold,.lx-btn-ghost,.lx-btn-navy{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:15px 24px;border-radius:14px;font-size:15px;font-weight:700;white-space:nowrap;transition:background .2s,box-shadow .3s,border-color .2s}
