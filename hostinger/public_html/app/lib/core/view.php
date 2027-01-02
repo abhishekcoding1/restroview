@@ -55,7 +55,7 @@ function render_page(string $entry, array $meta, array $data = [], bool $prepare
     $assets = page_assets($entry);
     $seo = seo_data();
     $theme = $seo['site']['themeColor'] ?? '#18364a';
-    $head = ['<meta charSet="utf-8"/>', '<meta name="viewport" content="width=device-width, initial-scale=1"/>', '<link rel="preload" href="/brand/logo-icon.png" as="image"/>'];
+    $head = ['<meta charSet="utf-8"/>', '<meta name="viewport" content="width=device-width, initial-scale=1"/>', '<link rel="preload" href="/brand/logo-icon.svg" as="image"/>'];
     foreach ($assets['css'] as $c) $head[] = '<link rel="stylesheet" href="/' . meta_e($c) . '"/>';
     if ($script) {
         $head[] = '<link rel="modulepreload" href="/' . meta_e($assets['script']) . '"/>';
