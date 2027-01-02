@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {Store,Clock3,ShieldCheck,Plus,House,RefreshCw,LockKeyhole,CheckCircle2} from "lucide-react";
 import SignOutButton from "@/components/layout/sign-out";
-import {BrandIcon,BrandLoader} from "@/components/brand/brand-mark";
+import {BrandLogo,BrandLoader} from "@/components/brand/brand-mark";
 import PasswordCard from "./password-card";
 import type {BusinessSummary} from "@/lib/account/business-access";
 import "@/styles/app/platform.css";
@@ -16,7 +16,7 @@ export default function BusinessAccount(){
  useEffect(()=>{refresh();const i=setInterval(refresh,10000);return()=>clearInterval(i)},[]);
  const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{const r=await fetch("/api/business-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)});const d:any=await r.json();if(!r.ok)throw Error(d.error);setData(old=>old?{...old,businesses:d.businesses}:old);setAdding(false);setForm({name:"",ownerName:"",address:""})}catch(e:any){setError(e.message)}finally{setBusy(false)}};
  const showForm=!!data&&(adding||!data.businesses.length); const pending=data?.businesses.some(b=>b.role==="Owner"&&b.status==="Pending");
- return <div className="platform"><header className="platform-top"><a href="/" className="plat-brand" aria-label="RestroView home"><BrandIcon size={42}/><b>Restro<span>View</span></b></a><div className="plat-top-actions"><a className="secondary smallbtn" href="/"><House size={16}/> Back to Home</a>{data?.superAdmin&&<a className="secondary smallbtn" href="/admin"><ShieldCheck size={16}/> Super Admin</a>}<SignOutButton className="ghost smallbtn" withIcon/></div></header>
+ return <div className="platform"><header className="platform-top"><a href="/" className="plat-brand" aria-label="RestroView home"><BrandLogo/></a><div className="plat-top-actions"><a className="secondary smallbtn" href="/"><House size={16}/> Back to Home</a>{data?.superAdmin&&<a className="secondary smallbtn" href="/admin"><ShieldCheck size={16}/> Super Admin</a>}<SignOutButton className="ghost smallbtn" withIcon/></div></header>
  <main className="business-main"><div className="plat-intro"><span className="plat-kicker"><Store size={17}/> BUSINESS ACCESS</span><h1>My businesses</h1><p>Manage your applications and restaurant subscriptions.</p></div>
  {error&&<p className="error" role="alert">{error}</p>}
  {!data&&!error&&<div className="platform-card loading"><BrandLoader size={46} label="Loading your businesses"/> Loading your businesses…</div>}

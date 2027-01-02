@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, Grid2X2, MapPin, Palette, Phone, Plus, Rocket, ShieldCheck, Store, Utensils,
 } from "lucide-react";
-import { BrandIcon, BrandLoader, Wordmark } from "@/components/brand/brand-mark";
+import { BrandLogo, BrandLoader } from "@/components/brand/brand-mark";
 import { LogoPicker, ThemePicker } from "@/components/brand/brand-inputs";
 import SignOutButton from "@/components/layout/sign-out";
 import { DEFAULT_ACCENT, themeName } from "@/lib/core/model";
@@ -66,7 +66,7 @@ export default function SetupWizard({ name, email, phone, trialDays = 0, tables 
   return (
     <div className="setup">
       <header className="setup-top">
-        <a href="/" className="landing-brand setup-brand" aria-label="RestroView home"><BrandIcon size={40} className="landing-logo" /><b><Wordmark /></b></a>
+        <a href="/" className="landing-brand setup-brand" aria-label="RestroView home"><BrandLogo /></a>
         <div className="setup-user"><span>Signed in as <b>{email}</b></span><SignOutButton className="ghost smallbtn" withIcon /></div>
       </header>
 

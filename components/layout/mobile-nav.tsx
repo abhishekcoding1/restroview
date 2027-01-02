@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BadgeIndianRupee, ChevronRight, House, LayoutGrid, LogIn, Menu, Layers, ScanLine, ShieldCheck, X } from "lucide-react";
-import { BrandIcon } from "@/components/brand/brand-mark";
+import { BrandLogo } from "@/components/brand/brand-mark";
 import "@/styles/base/mobile-nav.css";
 
 const LINKS = [
@@ -51,7 +51,7 @@ export default function MobileNav({ signedIn = false, superAdmin = false, curren
       <dialog id="rv-mobile-menu" ref={dialog} className="mnav" aria-label="Menu" onClick={(e) => { if (e.target === e.currentTarget) hide(); }}>
         <div className="mnav-panel">
           <div className="mnav-head">
-            <a href="/" className="mnav-brand" onClick={hide}><BrandIcon size={38} /><b>Restro<span>View</span></b></a>
+            <a href="/" className="mnav-brand" onClick={hide}><BrandLogo tone="dark" /></a>
             <button type="button" className="mnav-close" autoFocus aria-label="Close menu" onClick={hide}><X size={20} /></button>
           </div>
           <nav className="mnav-links" aria-label="Mobile navigation">

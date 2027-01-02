@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { KeyRound, Link2, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { BrandIcon } from "@/components/brand/brand-mark";
 import { getUser, resetLinkUser } from "@/lib/account/auth";
 import { homePath } from "@/lib/account/business-access";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
@@ -30,7 +29,7 @@ export default async function RecoveryScreen({ mode, token = "" }: { mode: "forg
           <section className="account-illustration is-login">
             <div className="account-glow" />
             <div className="account-illo-content">
-              <BrandIcon size={64} className="account-logo-img" />
+              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={459} height={216} className="account-logo-img" />
               <h2>{reset ? <>A fresh start, <span>in a minute.</span></> : <>Locked out? <span>We&apos;ll get you back in.</span></>}</h2>
               <p className="account-lead">{reset ? "Pick a new password. Every other device is signed out, so only you can get in." : "Nobody at RestroView can see your password. Here is how resetting it works."}</p>
               <ol className="account-journey">

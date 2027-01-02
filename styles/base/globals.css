@@ -550,3 +550,18 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 .notice.rewardsoff svg{flex-shrink:0;color:#9c6008}
 /* Fields made of a box around a bare input: the box takes the plain gold border on focus, no glow. */
 .search:focus-within,.qtystepper:focus-within,.tx-custom:focus-within{border-color:#e69910}
+/* RestroView logo: the cloche-and-dashboard mark beside the chef-hat wordmark (components/brand/brand-mark.tsx). Set --logo-h per place. */
+.rv-logo{--logo-h:44px;display:inline-flex;align-items:flex-end;gap:calc(var(--logo-h)*.16);line-height:0;flex-shrink:0}
+.rv-logo img{display:block;width:auto;max-width:none;height:var(--logo-h)}
+.rv-logo .rv-logo-word{height:calc(var(--logo-h)*.72)}
+.rv-logo-wordonly .rv-logo-word{height:var(--logo-h)}
+.landing-header .rv-logo{--logo-h:48px}
+.landing-footer .rv-logo{--logo-h:52px}
+.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:42px}
+.admin-side .rv-logo{--logo-h:32px}
+.mnav-brand .rv-logo{--logo-h:36px}
+.sidebar .brand .rv-logo{--logo-h:31px}
+.sidebar .brand small{margin-top:7px;padding-left:2px}
+@media(max-width:640px){.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:34px}}
+@media(max-width:530px){.landing-header .landing-brand .rv-logo-mark{display:none}.landing-header .landing-brand .rv-logo-word{height:30px}}
+@media(max-width:370px){.landing-header .landing-brand .rv-logo-word{height:26px}}

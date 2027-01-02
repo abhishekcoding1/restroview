@@ -1,4 +1,4 @@
-import { BrandIcon } from "@/components/brand/brand-mark";
+import { BrandLogo } from "@/components/brand/brand-mark";
 import SignOutButton from "./sign-out";
 import MobileNav from "./mobile-nav";
 import { LOCATIONS } from "@/lib/seo/locations";
@@ -7,8 +7,8 @@ import { SERVICE_GROUPS } from "@/lib/content/services";
 import WhatsAppButton from "./whatsapp-button";
 import "@/styles/marketing/site-nav.css";
 
-export function Brand() {
-  return <a href="/" className="landing-brand" aria-label="RestroView home"><BrandIcon size={43} className="landing-logo" /><b>Restro<span>View</span></b></a>;
+export function Brand({ tone = "light" }: { tone?: "light" | "dark" }) {
+  return <a href="/" className="landing-brand" aria-label="RestroView home"><BrandLogo tone={tone} /></a>;
 }
 
 const links = [["Home", "/"], ["Features", "/#features"], ["How it works", "/#how-it-works"]];
@@ -67,7 +67,7 @@ export function MarketingFooter({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <footer className="landing-footer">
       <div className="landing-wrap footer-grid">
-        <div className="footer-brand-col"><Brand /><p>QR menu, table ordering, billing and inventory software for restaurants, cafés and dhabas in Batala, Amritsar, Gurdaspur and across India.</p><p className="footer-mini">Built for a simpler dining experience.</p></div>
+        <div className="footer-brand-col"><Brand tone="dark" /><p>QR menu, table ordering, billing and inventory software for restaurants, cafés and dhabas in Batala, Amritsar, Gurdaspur and across India.</p><p className="footer-mini">Built for a simpler dining experience.</p></div>
         <div className="footer-col"><h3>Product</h3><a href="/#features">Features</a><a href="/#how-it-works">How it works</a><a href="/services">Services</a><a href="/#your-brand">Custom branding</a><a href="/pricing">Pricing</a><a href="/#faq">Questions</a></div>
         <div className="footer-col"><h3>Restaurants in</h3>{LOCATIONS.map((l) => <a key={l.slug} href={"/" + l.slug}>{l.place}</a>)}</div>
         <div className="footer-col"><h3>Account</h3>{signedIn ? <><a href="/dashboard">My dashboard</a><SignOutButton className="footer-signout" /></> : <><a href="/login">Log in</a><a href="/signup">Register your restaurant</a></>}</div>
