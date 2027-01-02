@@ -24,15 +24,31 @@
 .lx-floor{position:absolute;left:-40%;right:-40%;top:52%;height:110%;background-image:linear-gradient(#f4ae1f24 1px,transparent 1px),linear-gradient(90deg,#f4ae1f24 1px,transparent 1px);background-size:72px 72px;transform:perspective(620px) rotateX(66deg);transform-origin:50% 0;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 55%,transparent 92%);mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 55%,transparent 92%);animation:lx-floor 9s linear infinite}
 @keyframes lx-floor{to{background-position:0 72px}}
 .lx-glow{position:absolute;inset:0;background:radial-gradient(ellipse 52% 60% at 76% 34%,#f4ae1f14,transparent 70%),radial-gradient(ellipse 45% 55% at 8% 0%,#2f5d7d40,transparent 70%),linear-gradient(180deg,#0b2a43 0%,#0a2740 60%,#071d2f 100%)}
-/* Hero background: two slow glows and a faint grid that a gold scanner light sweeps over. */
-.lx-orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;will-change:transform}
-.lx-orb.a{width:420px;height:420px;right:8%;top:6%;background:#f4ae1f2e;animation:lx-drift 18s ease-in-out infinite alternate}
-.lx-orb.b{width:520px;height:520px;left:-6%;bottom:-20%;background:#3b74a040;animation:lx-drift 22s ease-in-out -6s infinite alternate-reverse}
-.lx-scangrid{position:absolute;inset:0;overflow:hidden;background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 50% 85% at 74% 45%,#000 25%,transparent 80%);mask-image:radial-gradient(ellipse 50% 85% at 74% 45%,#000 25%,transparent 80%)}
-.lx-scangrid i{position:absolute;left:0;right:0;top:-30%;height:26%;background:linear-gradient(180deg,#f4ae1f00,#f4ae1f10 80%,#f4ae1f4d 99%,#f4ae1f00);animation:lx-sweep 9s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes lx-drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-60px,40px) scale(1.12)}}
-@keyframes lx-sweep{0%{top:-30%}70%,100%{top:110%}}
-@media(prefers-reduced-motion:reduce){.lx-orb,.lx-scangrid i{animation:none}.lx-scangrid i{display:none}}
+/* Hero background: two small glass cards floating up and down in the gap beside the demo. Wide screens only. */
+.hf{position:absolute;inset:0;z-index:0;pointer-events:none}
+.hf-card{position:absolute;border-radius:14px;background:linear-gradient(160deg,#ffffff1c,#ffffff08);border:1px solid #ffffff24;box-shadow:0 18px 36px -18px #00000080;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff}
+.hf-qr{left:calc(50% - 96px);top:42px;width:100px;padding:9px 9px 10px;text-align:center;rotate:-7deg;animation:hf-bob 6s ease-in-out infinite}
+.hf-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#f4ae1f;color:#0b2a43;font-size:9.5px;font-weight:800}
+.hf-qr-box{position:relative;margin:7px auto 6px;width:70px;height:70px;padding:5px;border-radius:9px;background:#fff;overflow:hidden}
+.hf-qr-box svg{display:block;width:100%;height:100%}
+.hf-beam{position:absolute;left:4px;right:4px;top:10%;height:2px;border-radius:2px;background:#f4ae1f;box-shadow:0 0 10px 2px #f4ae1f99;animation:hf-scan 2.2s ease-in-out infinite alternate}
+.hf-qr>b{display:block;font-size:10px;font-weight:750;color:#dce7ef}
+.hf-ticket{left:calc(50% - 178px);bottom:118px;width:156px;padding:10px 11px 11px;rotate:5deg;animation:hf-bob 7s ease-in-out -3s infinite}
+.hf-ticket-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.hf-ticket-head b{font-size:11px;font-weight:800;white-space:nowrap}
+.hf-status{display:grid}.hf-status i{grid-area:1/1;justify-self:end;padding:2px 6px;border-radius:5px;font-style:normal;font-size:9px;font-weight:800;opacity:0}
+.hf-status .a{background:#7fb0e633;color:#a8c8ec;animation:hf-s1 9s infinite}.hf-status .b{background:#f4ae1f33;color:#f7c873;animation:hf-s2 9s infinite}.hf-status .c{background:#4cc78433;color:#86d9a8;animation:hf-s3 9s infinite}
+.hf-row{display:flex;justify-content:space-between;padding:4px 0;border-top:1px dashed #ffffff22;font-size:10px;color:#b9cad7}
+.hf-row.total{font-weight:800;color:#fff}
+.hf-toast{position:absolute;right:-18px;bottom:-14px;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:9px;background:#2a9d62;color:#fff;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 10px 20px -10px #2a9d62;opacity:0;animation:hf-toast 9s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes hf-bob{0%,100%{translate:0 0}50%{translate:0 -12px}}
+@keyframes hf-scan{from{top:10%}to{top:86%}}
+@keyframes hf-s1{0%,30%{opacity:1}33%,100%{opacity:0}}
+@keyframes hf-s2{0%,30%{opacity:0}33%,63%{opacity:1}66%,100%{opacity:0}}
+@keyframes hf-s3{0%,63%{opacity:0}66%,97%{opacity:1}100%{opacity:0}}
+@keyframes hf-toast{0%,66%{opacity:0;transform:translateY(8px) scale(.95)}70%,92%{opacity:1;transform:none}97%,100%{opacity:0}}
+@media(max-width:1300px){.hf{display:none}}
+@media(prefers-reduced-motion:reduce){.hf *{animation:none!important}.hf-status .c,.hf-toast{opacity:1}}
 .lx-hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:40px;align-items:center}
 .lx-hero-copy{position:relative;z-index:2}
 .lx-hero-copy h1{font-size:clamp(44px,4.9vw,74px);font-weight:800;letter-spacing:-.04em;line-height:1.03;color:#fff;text-wrap:nowrap}
