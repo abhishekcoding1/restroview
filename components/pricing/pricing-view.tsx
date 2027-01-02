@@ -250,8 +250,15 @@ export default function PricingView({ published, plans, addons, services, trial,
 
       {trial.enabled && (
         <section className="landing-wrap" aria-label="Free trial"><div className="trial-strip">
-          <span className="trial-strip-icon" aria-hidden="true"><Gift size={20} /></span>
-          <p><b>Try everything free for {trialName}.</b> No payment to start and every feature is on. Then pick a plan{Number.isFinite(fromPrice) ? `, from ${inr(fromPrice)}/month` : ""}; your data stays.</p>
+          <span className="trial-ticket" aria-hidden="true"><Gift size={16} /><b>{trial.days === 30 || trial.days === 31 ? 1 : trial.days}</b><small>{trial.days === 30 || trial.days === 31 ? "month free" : "days free"}</small></span>
+          <div className="trial-strip-copy">
+            <h2>Try every feature free for {trialName}</h2>
+            <ul>
+              <li><Check size={14} strokeWidth={3} /> No payment to start</li>
+              <li><Check size={14} strokeWidth={3} /> Every feature switched on</li>
+              <li><Check size={14} strokeWidth={3} /> {Number.isFinite(fromPrice) ? `Then from ${inr(fromPrice)}/month` : "Then pick a plan"}, your data stays</li>
+            </ul>
+          </div>
           {viewer === "guest" && <a className="trial-strip-cta" href="/signup">Start my free {trialName === "1 month" ? "month" : "trial"} <ArrowRight size={16} /></a>}
           {viewer === "admin" && <a className="trial-strip-link" href="/admin">Edit the free trial</a>}
           {viewer === "owner" && shop?.trial && shop.status === "Active" && <span className="trial-strip-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
@@ -261,16 +268,20 @@ export default function PricingView({ published, plans, addons, services, trial,
       <section className="landing-wrap pricing-grid" style={{ ["--cols" as string]: Math.min(plans.length, 4) }}>
         {plans.map((p, i) => {
           const price = priceOf(p), yearly = cycleOf(p) === "yearly", PlanIcon = PLAN_ICONS[Math.min(i, PLAN_ICONS.length - 1)];
+          /** The dearest plan, when it is not the popular one, gets the dark card. */
+          const top = plans.length > 2 && i === plans.length - 1 && !p.popular;
+          const note = !price ? "Free forever, no card needed" : trial.enabled ? `${trialName} free trial` : "";
           return (
-            <article key={p.id} className={"plan-card" + (p.popular ? " popular" : "") + (activePlan?.id === p.id ? " mine" : "")}>
+            <article key={p.id} className={"plan-card" + (p.popular ? " popular" : "") + (top ? " top" : "") + (activePlan?.id === p.id ? " mine" : "")}>
               {p.popular && <span className="plan-ribbon"><Crown size={13} /> Most popular</span>}
+              {top && <span className="plan-ribbon top"><Sparkles size={13} /> Everything included</span>}
               <div className="plan-head"><span className="plan-icon" aria-hidden="true"><PlanIcon size={21} /></span><h2>{p.name}</h2></div>
               <p className="plan-tagline">{p.tagline}</p>
               <div className="plan-price">
                 {price ? <><b>{inr(yearly ? Math.round(price / 12) : price)}</b><span>/month</span></> : <b>Free</b>}
               </div>
-              <p className="plan-billed">{!price ? "No payment needed" : yearly ? `Billed ${inr(price)} yearly · save ${yearlySaving(p)}%` : cycle === "yearly" ? "Monthly billing only" : "\u00a0"}</p>
-              {cta(p)}
+              {cycle === "yearly" && <p className="plan-billed">{yearly ? `Billed ${inr(price)} yearly · save ${yearlySaving(p)}%` : price ? "Monthly billing only" : "\u00a0"}</p>}
+              {note && <p className="plan-note"><i />{note}</p>}
               <ul className="plan-list">
                 <li className="tables"><Grid2X2 size={16} />{p.maxTables ? `${p.maxTables} tables with QR codes` : "Unlimited tables"}</li>
                 {/* Every module, so owners see what a plan has and what it lacks: missing ones stay listed, greyed out. */}
@@ -280,6 +291,7 @@ export default function PricingView({ published, plans, addons, services, trial,
                 })}
                 {p.extras.map((x) => <li key={x} className="extra"><Sparkles size={15} />{x}</li>)}
               </ul>
+              <div className="plan-foot">{cta(p)}</div>
             </article>
           );
         })}
