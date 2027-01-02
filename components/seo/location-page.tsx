@@ -7,6 +7,9 @@ import { absoluteUrl } from "@/lib/seo/site";
 import { breadcrumbSchema, faqSchema, graph, localServiceSchema, organizationSchema } from "@/lib/seo/schema";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import { QrSvg } from "@/components/landing/art";
+import { SERVICE_ART } from "@/components/landing/mini-ui";
+import { LiveRegions } from "@/components/landing/motion";
+import "@/styles/marketing/mini-ui.css";
 import JsonLd from "./json-ld";
 import FaqSection from "@/components/layout/faq-section";
 
@@ -50,6 +53,7 @@ export default async function LocationPage({ location: l }: { location: Location
   return (
     <div className="landing lx loc">
       <MarketingHeader signedIn={!!user} superAdmin={!!user?.isAdmin} current="location" />
+      <LiveRegions />
       <main className="landing-main">
         <section className="lx-hero loc-hero">
           <div className="lx-hero-bg" aria-hidden="true"><div className="lx-floor" /><div className="lx-glow" /></div>
@@ -69,8 +73,8 @@ export default async function LocationPage({ location: l }: { location: Location
         <section className="lx-section loc-story">
           <div className="landing-wrap">
             <div className="lx-title"><h2>Why restaurants {l.inPlace} use RestroView</h2><p>Less running between tables, fewer wrong orders, and the whole day&apos;s sales on your phone.</p></div>
-            <div className="loc-story-grid">
-              {l.story.map((s, i) => <article key={s.title}><span className="loc-no">{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3><p>{s.text}</p></article>)}
+            <div className="loc-story-grid" data-live>
+              {l.story.map((s, i) => { const Art = SERVICE_ART[s.art]; return <article key={s.title}><div className="loc-story-art"><Art /></div><span className="loc-no">{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3><p>{s.text}</p></article>; })}
             </div>
           </div>
         </section>

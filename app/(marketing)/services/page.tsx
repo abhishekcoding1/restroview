@@ -5,12 +5,15 @@ import { trialLabel } from "@/lib/billing/pricing";
 import { SERVICE_GROUPS, SERVICES } from "@/lib/content/services";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import JsonLd from "@/components/seo/json-ld";
+import { SERVICE_ART } from "@/components/landing/mini-ui";
+import { LiveRegions } from "@/components/landing/motion";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { absoluteUrl } from "@/lib/seo/site";
 import { breadcrumbSchema, graph } from "@/lib/seo/schema";
 import "@/styles/marketing/landing.css";
 import "@/styles/marketing/landing-3d.css";
 import "@/styles/marketing/seo-pages.css";
+import "@/styles/marketing/mini-ui.css";
 import "@/styles/marketing/services.css";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +35,7 @@ export default async function Services() {
   return (
     <div className="landing lx loc svc">
       <MarketingHeader signedIn={!!user} superAdmin={!!user?.isAdmin} current="services" />
+      <LiveRegions />
       <main className="landing-main">
         <section className="lx-hero loc-hero svc-hero">
           <div className="lx-hero-bg" aria-hidden="true"><div className="lx-floor" /><div className="lx-glow" /></div>
@@ -58,9 +62,12 @@ export default async function Services() {
           <section key={g.id} id={g.id} className={"svc-section" + (gi % 2 ? " alt" : "")}>
             <div className="landing-wrap">
               <div className="lx-title"><h2>{g.title}</h2><p>{g.intro}</p></div>
-              <div className="svc-grid">
-                {g.items.map(({ id, icon: Icon, title, text, points, price, cta: link }) => (
+              <div className="svc-grid" data-live>
+                {g.items.map(({ id, icon: Icon, title, text, points, price, cta: link }) => {
+                  const Art = SERVICE_ART[id];
+                  return (
                   <article key={id} id={id} className={"svc-card" + (price ? " priced" : "")}>
+                    {Art && <div className="svc-art"><Art /></div>}
                     <div className="svc-card-head">
                       <span className="svc-ico"><Icon size={22} /></span>
                       {price && <span className="svc-price">{price}</span>}
@@ -70,7 +77,8 @@ export default async function Services() {
                     <ul>{points.map((x) => <li key={x}><Check size={15} strokeWidth={3} />{x}</li>)}</ul>
                     <a className="svc-link" href={link.href}>{link.label}<ArrowRight size={15} /></a>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>

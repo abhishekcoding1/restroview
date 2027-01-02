@@ -113,6 +113,14 @@ img.pricing-qr{image-rendering:auto;object-fit:contain;background:#fff;border:1p
 .addon-feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
 .addon-feature{display:flex;flex-direction:column;background:#fff;border:1px solid #e1e8ee;border-radius:24px;overflow:hidden}
 .addon-feature-body{flex:1;padding:26px 26px 20px}
+/* Live mini screen on top of an add-on or service card. */
+.pricing-art{display:flex;flex-direction:column;justify-content:center;min-height:190px;padding:18px;background:#f3f7fa;border-bottom:1px solid #e8eef3}
+.pricing-art .mu{font-size:12.5px}
+.addon-feature .pricing-art{margin:8px 8px 0;border:1px solid #e8eef3;border-radius:18px}
+.service-card .pricing-art{margin:-8px -8px 22px;border:1px solid #e8eef3;border-radius:14px}
+.pricing-art .mu-stamps{width:100%;max-width:360px;margin-inline:auto}
+/* One service on its own: picture on the left, details on the right. */
+@media(min-width:900px){.service-card:only-child{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:36px}.service-card:only-child .pricing-art{grid-row:1/-1;margin:-8px 0 -8px -8px}}
 .addon-feature-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
 .addon-feature-icon{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#f4ae1f1f;color:#9c6008}
 .addon-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#9c6008;background:var(--rv-cream);border:1px solid #f3e2bd;border-radius:999px;padding:4px 10px}

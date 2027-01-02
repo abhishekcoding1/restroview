@@ -19,7 +19,8 @@ export type Location = {
   h1: string;
   intro: string;
   /** Short paragraphs about how restaurants in this place work and where RestroView helps. */
-  story: { title: string; text: string }[];
+  /** art: which live mini screen sits on top of the card (a key of SERVICE_ART). */
+  story: { title: string; text: string; art: "staff" | "qr-ordering" | "billing" | "inventory" }[];
   faqs: (p: PriceContext) => Faq[];
 };
 
@@ -39,9 +40,9 @@ export const LOCATIONS: Location[] = [
     intro:
       "RestroView gives restaurants, cafés, dhabas and sweet shops in Batala a QR menu on every table, orders that go straight to the kitchen, bills with tax and stock that updates itself. It runs on the phone or laptop you already have.",
     story: [
-      { title: "Busy evenings, fewer mistakes", text: "When every table wants to order at once, guests in Batala can scan the QR on their table, see your full menu with prices and send the order themselves. Your kitchen sees it with the table number, so nothing is lost between the table and the tandoor." },
-      { title: "Family restaurants and small cafés", text: "You do not need a POS machine or a computer at the counter. Add your dishes in English, Hindi or Punjabi, print the table QR cards, and you are taking orders the same day." },
-      { title: "Guests pay you, the way they always have", text: "When food is served, guests get a clear message to pay at your counter and tell you their table. You mark the bill paid. RestroView never takes a share of your bills." },
+      { title: "Busy evenings, fewer mistakes", text: "When every table wants to order at once, guests in Batala can scan the QR on their table, see your full menu with prices and send the order themselves. Your kitchen sees it with the table number, so nothing is lost between the table and the tandoor.", art: "staff" },
+      { title: "Family restaurants and small cafés", text: "You do not need a POS machine or a computer at the counter. Add your dishes in English, Hindi or Punjabi, print the table QR cards, and you are taking orders the same day.", art: "qr-ordering" },
+      { title: "Guests pay you, the way they always have", text: "When food is served, guests get a clear message to pay at your counter and tell you their table. You mark the bill paid. RestroView never takes a share of your bills.", art: "billing" },
     ],
     faqs: (p) => [
       { q: "Is there QR menu software for restaurants in Batala?", a: "Yes. RestroView gives every table in your Batala restaurant its own QR code. Guests scan it with their phone camera, see your menu and order without downloading an app." },
@@ -63,9 +64,9 @@ export const LOCATIONS: Location[] = [
     intro:
       "Amritsar restaurants serve locals and visitors from all over the country, often at the same time. RestroView lets guests order from a QR menu on the table, sends each order to the kitchen live, and keeps bills, staff and stock in one dashboard.",
     story: [
-      { title: "Built for the rush", text: "During festival days and weekend crowds, waiters cannot reach every table fast enough. With a QR menu on each table, guests order the moment they sit down, and your kitchen works through orders in the order they arrive." },
-      { title: "A menu every visitor can read", text: "Visitors see your full menu with photos and prices on their own phone, so there is less explaining at the table and fewer wrong orders. Change a price or mark a dish sold out and every table sees it at once." },
-      { title: "One dashboard for the whole team", text: "Give your kitchen, waiters, cashier and manager their own logins. The owner sees today's sales, open bills and what is running low in stock, from anywhere in the city." },
+      { title: "Built for the rush", text: "During festival days and weekend crowds, waiters cannot reach every table fast enough. With a QR menu on each table, guests order the moment they sit down, and your kitchen works through orders in the order they arrive.", art: "staff" },
+      { title: "A menu every visitor can read", text: "Visitors see your full menu with photos and prices on their own phone, so there is less explaining at the table and fewer wrong orders. Change a price or mark a dish sold out and every table sees it at once.", art: "qr-ordering" },
+      { title: "One dashboard for the whole team", text: "Give your kitchen, waiters, cashier and manager their own logins. The owner sees today's sales, open bills and what is running low in stock, from anywhere in the city.", art: "inventory" },
     ],
     faqs: (p) => [
       { q: "What is the best restaurant billing software in Amritsar for a small restaurant?", a: "For a small restaurant or dhaba, look for software that works on a phone, needs no machine, and handles QR ordering and bills together. RestroView does all three, and you can try every feature free before you decide." },
@@ -87,9 +88,9 @@ export const LOCATIONS: Location[] = [
     intro:
       "RestroView helps restaurants, cafés and dhabas in Gurdaspur take orders from a QR menu on every table, send them straight to the kitchen, and keep bills and stock in one place, on the phone you already have.",
     story: [
-      { title: "Orders without the wait", text: "When the dining hall fills up, guests in Gurdaspur can scan the QR on their table and order from their own phone. Each order reaches your kitchen with the table number, so your staff spend less time taking orders and more time serving." },
-      { title: "Made for small teams", text: "Many restaurants run with a small team and the owner at the counter. RestroView needs no POS machine: add your dishes and tables, print the QR cards and start taking orders the same day." },
-      { title: "Your day on your phone", text: "See today's sales, open bills and stock from anywhere. Give your kitchen, waiters and manager their own logins, so everyone sees only their own work." },
+      { title: "Orders without the wait", text: "When the dining hall fills up, guests in Gurdaspur can scan the QR on their table and order from their own phone. Each order reaches your kitchen with the table number, so your staff spend less time taking orders and more time serving.", art: "staff" },
+      { title: "Made for small teams", text: "Many restaurants run with a small team and the owner at the counter. RestroView needs no POS machine: add your dishes and tables, print the QR cards and start taking orders the same day.", art: "qr-ordering" },
+      { title: "Your day on your phone", text: "See today's sales, open bills and stock from anywhere. Give your kitchen, waiters and manager their own logins, so everyone sees only their own work.", art: "billing" },
     ],
     faqs: (p) => [
       { q: "Is there QR menu and billing software for restaurants in Gurdaspur?", a: "Yes. RestroView gives each table in your Gurdaspur restaurant its own QR code, sends orders to your kitchen live, and makes the bill for each table with your taxes." },

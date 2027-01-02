@@ -37,3 +37,8 @@
 @media(max-width:825px){.svc .lx-end{padding-top:64px}.svc-section{padding:64px 0}.svc-index{padding:18px}}
 @media(max-width:600px){.svc-grid{grid-template-columns:1fr}.svc-index-group>div{grid-template-columns:1fr}.svc-card{padding:20px;border-radius:18px}.svc-section{padding:52px 0}}
 @media(prefers-reduced-motion:reduce){.svc-card,.svc-link svg{transition:none}}
+/* Each card opens with a small working screen of that service. */
+.svc-art{display:flex;flex-direction:column;justify-content:center;height:240px;overflow:hidden;margin:-8px -8px 20px;padding:18px;border-radius:16px;background:#f3f7fa;border:1px solid #e8eef3}
+.svc-art .mu{font-size:12.5px}
+.svc-card.priced .svc-art{background:#fff5e3;border-color:#f3e2bd}
+@media(max-width:600px){.svc-art{height:auto;min-height:190px}}

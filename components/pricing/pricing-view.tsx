@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
 import FaqSection from "@/components/layout/faq-section";
+import { SERVICE_ART } from "@/components/landing/mini-ui";
+import { LiveRegions } from "@/components/landing/motion";
 import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
 import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/billing/pricing";
 import { upiLink } from "@/lib/billing/bill";
@@ -73,6 +75,10 @@ function QrCode({ text, size = 168 }: { text: string; size?: number }) {
   }, [text, size]);
   return <canvas ref={ref} className="pricing-qr" aria-label="UPI payment QR code" />;
 }
+
+/** The live mini screen shown on top of an add-on or service card, if there is one. */
+const FEATURE_ART: Record<string, string> = { ordering: "qr-ordering", billing: "billing", upi: "upi-payments", staff: "staff", inventory: "inventory", loyalty: "visit-rewards", qrdesign: "qr-cards" };
+const serviceArt = (id: string) => SERVICE_ART[id.includes("qr") ? "qr-cards" : /store|shop|commerce/.test(id) ? "online-store" : /web|site/.test(id) ? "website" : id];
 
 export default function PricingView({ published, plans, addons, services, trial, viewer }: {
   published: boolean; plans: Plan[]; addons: Pricing["addons"]; services: Service[]; trial: Trial; viewer: "guest" | "owner" | "admin";
@@ -213,6 +219,7 @@ export default function PricingView({ published, plans, addons, services, trial,
 
   return (
     <>
+      <LiveRegions />
       <section className="pricing-hero">
         <div className="landing-wrap">
           <h1>{trial.enabled ? "Start free. Pick a plan later." : "Pick the plan that fits your restaurant."}</h1>
@@ -297,10 +304,11 @@ export default function PricingView({ published, plans, addons, services, trial,
             <h2>Add only what you need</h2>
             <p>Need one more thing without moving up a plan? Add it on its own, billed monthly.{(() => { const all = plans.find((p) => moduleAddons.every((k) => p.features.includes(k))); return all ? ` ${all.name} already includes all of them.` : ""; })()}</p>
           </div>
-          <div className="addon-feature-grid">{featured.map((k) => {
-            const Icon = ICONS[k], copy = FEATURED[k], req = FEATURE_INFO[k].requires;
+          <div className="addon-feature-grid" data-live>{featured.map((k) => {
+            const Icon = ICONS[k], copy = FEATURED[k], req = FEATURE_INFO[k].requires, Art = SERVICE_ART[FEATURE_ART[k]];
             return (
               <article key={k} className={"addon-feature " + k}>
+                {Art && <div className="pricing-art"><Art /></div>}
                 <div className="addon-feature-body">
                   <div className="addon-feature-head">
                     <span className="addon-feature-icon" aria-hidden="true"><Icon size={24} /></span>
@@ -344,9 +352,10 @@ export default function PricingView({ published, plans, addons, services, trial,
             <h2>We build it for you</h2>
             <p>Done-for-you work by the RestroView team. Not part of any plan; paid once, separately.</p>
           </div>
-          <div className="service-cards">
-            {services.map((s) => (
+          <div className="service-cards" data-live>
+            {services.map((s) => { const Art = serviceArt(s.id); return (
               <article key={s.id} className="service-card">
+                {Art && <div className="pricing-art"><Art /></div>}
                 <div className="service-card-head">
                   <span className="service-icon">{s.id.includes("qr") ? <ScanLine size={24} /> : <Globe size={24} />}</span>
                   <div><h3>{s.name}</h3><p>{s.tagline}</p></div>
@@ -357,7 +366,7 @@ export default function PricingView({ published, plans, addons, services, trial,
                   {extraCta(serviceItem(s), false)}
                 </div>
               </article>
-            ))}
+            ); })}
           </div>
         </section>
       )}

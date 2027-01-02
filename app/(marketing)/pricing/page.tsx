@@ -9,6 +9,7 @@ import { breadcrumbSchema, faqSchema, graph, softwareSchema } from "@/lib/seo/sc
 import { trialLabel } from "@/lib/billing/pricing";
 import "@/styles/marketing/landing.css";
 import "@/styles/marketing/pricing.css";
+import "@/styles/marketing/mini-ui.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata({

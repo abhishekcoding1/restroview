@@ -7,6 +7,7 @@ import {MarketingHeader,MarketingFooter} from "@/components/layout/marketing-she
 import Workspace from "@/components/workspace/workspace";
 import {LiveRegions} from "@/components/landing/motion";
 import LiveDemo from "@/components/landing/live-demo";
+import {MuBill,MuFloor,MuKanban,MuMenu,MuOutlets,MuStamps} from "@/components/landing/mini-ui";
 import {BillArt,KitchenArt,QrSvg,ScanArt} from "@/components/landing/art";
 import JsonLd from "@/components/seo/json-ld";
 import {freePlanOf,homeFaqs} from "@/lib/seo/faqs";
@@ -17,6 +18,7 @@ import type {Metadata} from "next";
 import "@/styles/marketing/landing.css";
 import "@/styles/marketing/landing-3d.css";
 import "@/styles/marketing/live-demo.css";
+import "@/styles/marketing/mini-ui.css";
 export const dynamic = "force-dynamic";
 
 /** Static on purpose so it lands in <head>. A guest's table menu (/?t=…) is kept out of search by robots.txt and an X-Robots-Tag header (worker/index.ts). */
@@ -73,13 +75,12 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
 
   <section id="features" className="lx-features"><div className="landing-wrap"><div className="lx-title"><h2>Everything in one workspace.</h2><p>Keep daily operations organised, from the first order to the final bill.</p></div>
    <div className="lx-bento" data-live>
-    <article className="lx-tile lx-tile-live"><div className="lx-tile-copy"><span className="lx-ico"><Users size={22}/></span><h3>Staff access</h3><p>Give team members assigned restaurant roles and manage incoming orders.</p></div>
-     <div className="lx-kanban" aria-hidden="true">{['New','Preparing','Ready'].map(c=><div className="lx-col" key={c}><span className={'lx-col-head '+c.toLowerCase()}>{c}</span><div className="lx-ghost"/><div className="lx-ghost short"/></div>)}<div className="lx-mover"><div><b>Table 05</b><small>2× Margherita</small><em><i className="new">New</i><i className="preparing">Preparing</i><i className="ready">Ready</i></em></div></div></div></article>
-    <article className="lx-tile lx-tile-tables"><div className="lx-tile-copy"><span className="lx-ico"><Grid2X2 size={22}/></span><h3>Table management</h3><p>Create a unique scannable QR code for each of your tables.</p></div>
-     <div className="lx-qrstack" aria-hidden="true">{['Table 03','Table 02','Table 01'].map((t,i)=><div className="lx-qrcard" key={t} style={{"--i":i} as React.CSSProperties}><QrSvg value={DEMO_LINK+'?t=demo-'+(i+1)}/><b>{t}</b></div>)}</div></article>
-    {[[Utensils,"Digital menu","Update food items, prices, categories and availability anytime."],[Receipt,"Billing","Combine table orders, calculate totals and see every day's sales."] ].map(([Icon,title,desc]:any)=><article className="lx-tile" key={title}><span className="lx-ico"><Icon size={22}/></span><h3>{title}</h3><p>{desc}</p></article>)}
-    <article className="lx-tile lx-tile-stamps"><span className="lx-ico"><Gift size={22}/></span><div><h3>Visit stamps</h3><p>Reward returning guests with configurable stamp goals and discounts.</p></div><div className="lx-stampline" aria-hidden="true"><i className="on"/><i className="on"/><i className="on"/><i/><i/></div></article>
-    <article className="lx-tile lx-tile-multi"><span className="lx-ico"><Store size={22}/></span><div><h3>Multiple restaurants</h3><p>Manage independent restaurant workspaces with separate records and branding.</p></div><div className="lx-shops" aria-hidden="true"><i/><i/><i/></div></article>
+    <article className="lx-tile lx-tile-live"><div className="lx-tile-copy"><span className="lx-ico"><Users size={22}/></span><h3>Staff access</h3><p>Give team members assigned restaurant roles and manage incoming orders.</p></div><MuKanban/></article>
+    <article className="lx-tile lx-tile-tables"><div className="lx-tile-copy"><span className="lx-ico"><Grid2X2 size={22}/></span><h3>Table management</h3><p>Create a unique scannable QR code for each of your tables and see which ones are busy.</p></div><MuFloor/></article>
+    <article className="lx-tile lx-tile-art"><span className="lx-ico"><Utensils size={22}/></span><h3>Digital menu</h3><p>Update food items, prices, categories and availability anytime.</p><MuMenu/></article>
+    <article className="lx-tile lx-tile-art"><span className="lx-ico"><Receipt size={22}/></span><h3>Billing</h3><p>Combine table orders, calculate totals and see every day&apos;s sales.</p><MuBill/></article>
+    <article className="lx-tile lx-tile-stamps"><div className="lx-tile-copy"><span className="lx-ico"><Gift size={22}/></span><h3>Visit stamps</h3><p>Reward returning guests with configurable stamp goals and discounts.</p></div><MuStamps/></article>
+    <article className="lx-tile lx-tile-multi"><div className="lx-tile-copy"><span className="lx-ico"><Store size={22}/></span><h3>Multiple restaurants</h3><p>Manage independent restaurant workspaces with separate records and branding.</p></div><MuOutlets/></article>
    </div>
    <p className="lx-note"><ShieldCheck size={17}/> Guests pay at your counter, as always. RestroView never handles their money, so no gateway and no fees.</p></div></section>
 
