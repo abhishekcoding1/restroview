@@ -554,7 +554,6 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 /* RestroView logo: the owner's artwork as supplied, scanner and name in one line (components/brand/brand-mark.tsx). Set --logo-h per place. */
 .rv-logo{--logo-h:60px;display:inline-flex;line-height:0;flex-shrink:0}
 .rv-logo img{display:block;height:var(--logo-h);width:auto;max-width:none}
-.rv-logo-card{background:#fff;border-radius:calc(var(--logo-h)*.26);padding:calc(var(--logo-h)*.2) calc(var(--logo-h)*.32);box-shadow:0 10px 24px -14px #0008}
 .landing-header .rv-logo{--logo-h:48px}
 .landing-footer .rv-logo{--logo-h:60px}
 .setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:44px}

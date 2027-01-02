@@ -1,5 +1,7 @@
 /** The RestroView logo artwork: QR scanner, "Restroview" and the chef hat, in one line. */
 export const LOGO_SRC = "/brand/restroview-logo.png";
+/** The same logo for navy backgrounds: navy parts white, gold unchanged. */
+export const LOGO_DARK_SRC = "/brand/restroview-logo-dark.png";
 /** The scanner from the logo on its own (corner brackets, QR code and the gold scan line). */
 export const SCANNER_SRC = "/brand/scanner.svg";
 
@@ -9,13 +11,14 @@ export function BrandIcon({ size = 40, className = "" }: { size?: number; classN
 }
 
 /**
- * The RestroView logo exactly as the owner supplied it. On navy backgrounds (tone="dark") it sits on a
- * white card so its colours never change. Height comes from CSS (--logo-h on .rv-logo).
+ * The RestroView logo as the owner supplied it, always on a transparent background. On navy backgrounds
+ * (tone="dark") the navy parts turn white so they stay visible; the gold stays the same.
+ * Height comes from CSS (--logo-h on .rv-logo).
  */
 export function BrandLogo({ tone = "light" }: { tone?: "light" | "dark" }) {
   return (
-    <span className={"rv-logo" + (tone === "dark" ? " rv-logo-card" : "")}>
-      <img src={LOGO_SRC} alt="RestroView" width={1076} height={260} />
+    <span className="rv-logo">
+      <img src={tone === "dark" ? LOGO_DARK_SRC : LOGO_SRC} alt="RestroView" width={1076} height={260} />
     </span>
   );
 }
