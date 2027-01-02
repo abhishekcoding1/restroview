@@ -8,6 +8,7 @@ import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
 import FaqSection from "@/components/layout/faq-section";
 import { SERVICE_ART } from "@/components/landing/mini-ui";
 import { LiveRegions } from "@/components/landing/motion";
+import { QrSvg } from "@/components/landing/art";
 import { CORE_FEATURES, FEATURE_INFO, FEATURE_KEYS, PLAN_FEATURE_KEYS, isOneTime, type FeatureKey } from "@/lib/core/model";
 import { inr, priceFor, trialLabel, yearlySaving, type Plan, type PlanRequest, type Pricing, type RequestKind, type Service, type Trial } from "@/lib/billing/pricing";
 import { upiLink } from "@/lib/billing/bill";
@@ -74,6 +75,28 @@ function QrCode({ text, size = 168 }: { text: string; size?: number }) {
     } catch { canvas.width = canvas.height = 1; }
   }, [text, size]);
   return <canvas ref={ref} className="pricing-qr" aria-label="UPI payment QR code" />;
+}
+
+/** Two quiet moving pictures beside the pricing heading: a table QR being scanned, and that order getting paid. */
+function PricingHeroArt() {
+  return (
+    <div className="ph-art" aria-hidden="true">
+      <div className="ph-card ph-qr">
+        <span className="ph-qr-top">Table 05</span>
+        <div className="ph-qr-box"><QrSvg value="https://restroview.in/t/05" /><i className="ph-beam" /></div>
+        <b>Scan to order</b>
+        <span className="ph-chip"><Check size={12} strokeWidth={3} /> Menu opened</span>
+      </div>
+      <div className="ph-card ph-ticket">
+        <div className="ph-ticket-head"><b>Order #1042</b><span className="ph-status"><i className="a">New</i><i className="b">Preparing</i><i className="c">Paid</i></span></div>
+        <small>Table 05 · 2 items</small>
+        <div className="ph-row"><span>Margherita</span><span>₹249</span></div>
+        <div className="ph-row"><span>Cold Coffee</span><span>₹119</span></div>
+        <div className="ph-row total"><span>Total</span><span>₹368</span></div>
+        <span className="ph-toast"><Check size={13} strokeWidth={3} /> ₹368 received · UPI</span>
+      </div>
+    </div>
+  );
 }
 
 /** One icon per plan, cheapest first; plans past the fourth reuse the last. */
@@ -224,6 +247,7 @@ export default function PricingView({ published, plans, addons, services, trial,
     <>
       <LiveRegions />
       <section className="pricing-hero">
+        <PricingHeroArt />
         <div className="landing-wrap">
           <h1>{trial.enabled ? <>Start free. <span>Pick a plan later.</span></> : <>Pick the plan that fits <span>your restaurant.</span></>}</h1>
           <p>{trial.enabled ? `Use every feature free for ${trialName}. Then choose a plan: each includes your digital menu, table QR codes, dashboard and counter payments.` : "Every plan includes your digital menu, table QR codes, dashboard and counter payments. Upgrade anytime, and add only the extras you need."}</p>
