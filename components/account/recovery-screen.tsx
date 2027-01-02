@@ -29,7 +29,7 @@ export default async function RecoveryScreen({ mode, token = "" }: { mode: "forg
           <section className="account-illustration is-login">
             <div className="account-glow" />
             <div className="account-illo-content">
-              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={459} height={216} className="account-logo-img" />
+              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={465} height={216} className="account-logo-img" />
               <h2>{reset ? <>A fresh start, <span>in a minute.</span></> : <>Locked out? <span>We&apos;ll get you back in.</span></>}</h2>
               <p className="account-lead">{reset ? "Pick a new password. Every other device is signed out, so only you can get in." : "Nobody at RestroView can see your password. Here is how resetting it works."}</p>
               <ol className="account-journey">

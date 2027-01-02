@@ -27,7 +27,7 @@ export default async function AccountScreen({ mode }: { mode: "login" | "signup"
           <section className={"account-illustration" + (signup ? "" : " is-login")}>
             <div className="account-glow" />
             <div className="account-illo-content">
-              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={459} height={216} className="account-logo-img" />
+              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={465} height={216} className="account-logo-img" />
               <p className="account-eyebrow">RESTROVIEW FOR RESTAURANTS</p>
               <h2>{signup ? <>Your restaurant, <span>live in minutes.</span></> : <>Welcome back to <span>your restaurant.</span></>}</h2>
               <p className="account-lead">{signup ? "Create your account first. Set up your restaurant right after — at your own pace." : "Orders, tables, staff and billing — everything is waiting in your dashboard."}</p>

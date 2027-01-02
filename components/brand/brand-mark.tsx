@@ -14,7 +14,7 @@ export function BrandLogo({ tone = "light", mark = true }: { tone?: "light" | "d
   const sfx = tone === "dark" ? "-dark" : "";
   return (
     <span className={"rv-logo" + (mark ? "" : " rv-logo-wordonly")}>
-      {mark && <img className="rv-logo-mark" src={`/brand/logo-mark${sfx}.png`} alt="" aria-hidden="true" width={459} height={216} />}
+      {mark && <img className="rv-logo-mark" src={`/brand/logo-mark${sfx}.png`} alt="" aria-hidden="true" width={465} height={216} />}
       <img className="rv-logo-word" src={`/brand/logo-word${sfx}.png`} alt="RestroView" width={691} height={144} />
     </span>
   );
