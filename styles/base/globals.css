@@ -110,16 +110,17 @@ nav button.locked.selected{background:#f1f4f6;color:#5b6c79}
 .rv-icon{display:block;flex-shrink:0;object-fit:contain;filter:drop-shadow(0 3px 5px #0b22351f)}
 .brand strong span,.plat-brand>b span{color:#e09412}
 .rv-loader{display:flex;flex-direction:column;align-items:center;gap:12px}
-.rv-loader-icon{position:relative;border-radius:23.5%/24.3%;overflow:hidden;animation:rv-float 2.6s ease-in-out infinite;box-shadow:0 18px 30px -12px #0b223566}
-.rv-loader-icon img{display:block;width:100%;height:100%}
-.rv-scan{position:absolute;left:14%;right:14%;top:24%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#ffd77a 20%,#fff2c9 50%,#ffd77a 80%,transparent);box-shadow:0 0 10px 2px #f4ae1f99;animation:rv-scan 1.6s ease-in-out infinite alternate}
-.rv-shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#ffffff59 50%,transparent 62%);transform:translateX(-130%);animation:rv-shine 2.6s ease-in-out infinite}
+.rv-loader-icon{position:relative;animation:rv-float 2.6s ease-in-out infinite}
+.rv-loader-icon svg{display:block;width:100%;height:100%;overflow:visible}
+.rv-loader .rv-scanline{animation:rv-sweep 1.7s cubic-bezier(.45,0,.55,1) infinite alternate}
+.rv-loader .rv-scanglow{opacity:.32;filter:blur(22px)}
+.rv-loader .rv-brackets{transform-box:view-box;transform-origin:477px 380px;animation:rv-brackets 1.7s ease-in-out infinite alternate}
 .rv-loader-shadow{display:block;height:9px;border-radius:50%;background:#0b223533;filter:blur(3px);animation:rv-shadow 2.6s ease-in-out infinite}
 @keyframes rv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
 @keyframes rv-shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.74);opacity:.55}}
-@keyframes rv-scan{from{top:24%}to{top:74%}}
-@keyframes rv-shine{0%{transform:translateX(-130%)}55%,100%{transform:translateX(130%)}}
-@media(prefers-reduced-motion:reduce){.rv-loader-icon,.rv-loader-shadow,.rv-shine{animation:none}.rv-scan{animation-duration:3s}}
+@keyframes rv-sweep{from{transform:translateY(-236px)}to{transform:translateY(250px)}}
+@keyframes rv-brackets{from{transform:scale(1)}to{transform:scale(.965)}}
+@media(prefers-reduced-motion:reduce){.rv-loader-icon,.rv-loader-shadow,.rv-loader .rv-scanline,.rv-loader .rv-brackets{animation:none}}
 .center .rv-loader{margin-bottom:4px}
 .center h2{font-size:21px;letter-spacing:-.5px;color:#18364a}
 
@@ -550,17 +551,17 @@ img.foodthumb,span.foodthumb{width:75px;height:75px;border-radius:11px;flex-shri
 .notice.rewardsoff svg{flex-shrink:0;color:#9c6008}
 /* Fields made of a box around a bare input: the box takes the plain gold border on focus, no glow. */
 .search:focus-within,.qtystepper:focus-within,.tx-custom:focus-within{border-color:#e69910}
-/* RestroView logo: the owner's artwork as supplied, icon on top and text below (components/brand/brand-mark.tsx). Set --logo-h per place. */
+/* RestroView logo: the owner's artwork as supplied, scanner and name in one line (components/brand/brand-mark.tsx). Set --logo-h per place. */
 .rv-logo{--logo-h:60px;display:inline-flex;line-height:0;flex-shrink:0}
 .rv-logo img{display:block;height:var(--logo-h);width:auto;max-width:none}
-.rv-logo-card{background:#fff;border-radius:calc(var(--logo-h)*.14);padding:calc(var(--logo-h)*.1) calc(var(--logo-h)*.16);box-shadow:0 10px 24px -14px #0008}
-.landing-header .rv-logo{--logo-h:62px}
-.landing-footer .rv-logo{--logo-h:92px}
-.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:60px}
-.admin-side .rv-logo{--logo-h:84px}
-.mnav-brand .rv-logo{--logo-h:50px}
-.sidebar .brand .rv-logo{--logo-h:80px}
-.account-logo-img .rv-logo{--logo-h:96px}
-@media(max-width:640px){.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:52px}}
-@media(max-width:530px){.landing-header .rv-logo{--logo-h:54px}}
-@media(max-width:370px){.landing-header .rv-logo{--logo-h:48px}}
+.rv-logo-card{background:#fff;border-radius:calc(var(--logo-h)*.26);padding:calc(var(--logo-h)*.2) calc(var(--logo-h)*.32);box-shadow:0 10px 24px -14px #0008}
+.landing-header .rv-logo{--logo-h:48px}
+.landing-footer .rv-logo{--logo-h:60px}
+.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:44px}
+.admin-side .rv-logo{--logo-h:44px}
+.mnav-brand .rv-logo{--logo-h:38px}
+.sidebar .brand .rv-logo{--logo-h:38px}
+.account-logo-img .rv-logo{--logo-h:60px}
+@media(max-width:640px){.setup-brand .rv-logo,.platform-top .rv-logo{--logo-h:38px}}
+@media(max-width:530px){.landing-header .rv-logo{--logo-h:40px}}
+@media(max-width:370px){.landing-header .rv-logo{--logo-h:34px}}

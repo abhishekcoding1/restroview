@@ -226,7 +226,7 @@
 .request-card>*,.pricing-publish>*,.feature-layout>*{min-width:0}
 .pricing-publish>div:nth-child(2){min-width:0}
 @media(max-width:900px){
-  .admin-side .rv-logo{--logo-h:58px}
+  .admin-side .rv-logo{--logo-h:40px}
   .admin-side>.plat-brand{min-width:0;align-self:center}
   .feature-layout{grid-template-columns:minmax(0,1fr)}
 }
