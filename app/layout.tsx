@@ -14,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="icon" href="/icons/favicon-64.png" sizes="64x64" type="image/png" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <link rel="preload" as="image" href="/brand/logo-icon.svg" />
+        <link rel="preload" as="font" type="font/woff2" href="/fonts/fredoka-latin-700.woff2" crossOrigin="anonymous" />
       </head>
       <body>{children}</body>
     </html>
