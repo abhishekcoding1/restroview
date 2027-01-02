@@ -196,7 +196,7 @@ hostinger/
 6. Old links: set `SITE_URL` in `lib/seo/site.ts` to the new domain and run `npm run deploy` once. The workers.dev address then redirects every link, printed table QR codes included, to the new domain.
 7. Razorpay webhook URL: `https://your-domain/api/razorpay/webhook`.
 
-**Updates:** build and upload again. New files in `app/database` are applied on the first visit; the build stops if one would delete restaurant data.
+**Updates from any computer:** push to `main` on GitHub and GitHub builds and uploads the changed files by itself. Set it up once in GitHub → **Settings → Secrets and variables → Actions**: variables `HOSTINGER_FTP_SERVER` and `HOSTINGER_FTP_USER`, secret `HOSTINGER_FTP_PASSWORD` (hPanel → **Files → FTP Accounts**), and `HOSTINGER_FTP_DIR` only if the FTP account does not open in `public_html`. `config.php` is uploaded by hand once and never overwritten. Without GitHub: build and upload again by hand. New files in `app/database` are applied on the first visit; the build stops if one would delete restaurant data.
 
 **Try it locally:** PHP 8.1+ and MySQL/MariaDB, `app/config.php` pointing at them, then `php -S 127.0.0.1:8080 app/cli/dev-router.php` from `hostinger/public_html`.
 

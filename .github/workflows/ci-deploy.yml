@@ -53,3 +53,32 @@ jobs:
       - name: Deploy
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npx wrangler deploy
+
+  deploy-hostinger:
+    name: Deploy to Hostinger
+    needs: check
+    # Runs once the repository variable HOSTINGER_FTP_SERVER is set (GitHub → Settings → Secrets and variables → Actions).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.HOSTINGER_FTP_SERVER != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Build
+        run: npm ci && npm run build:hostinger
+      - name: Upload changed files
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ vars.HOSTINGER_FTP_SERVER }}
+          username: ${{ vars.HOSTINGER_FTP_USER }}
+          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          local-dir: ./hostinger/public_html/
+          server-dir: ${{ vars.HOSTINGER_FTP_DIR || './' }}
+          # The settings file and the server's own records stay as they are on Hostinger.
+          exclude: |
+            **/.git*
+            **/.git*/**
+            app/config.php
+            app/storage/*.txt

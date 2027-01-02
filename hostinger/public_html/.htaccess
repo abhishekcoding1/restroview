@@ -6,6 +6,8 @@ DirectoryIndex index.php
   RewriteEngine On
   # Server code and settings are never served.
   RewriteRule ^app(/|$) - [F,L]
+  # Hidden files (such as the upload tool's record) are never served.
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
   # Real files (scripts, styles, images, fonts) are served as they are; everything else goes to index.php.
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
