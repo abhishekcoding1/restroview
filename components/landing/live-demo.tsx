@@ -1,4 +1,4 @@
-import { BellRing, Check, ChefHat, ClipboardList, Coffee, Gift, Grid2X2, Pizza, Receipt, Sandwich, ScanLine, Utensils, Wallet } from "lucide-react";
+import { Soup, BellRing, Check, ChefHat, ClipboardList, Coffee, Gift, Grid2X2, Pizza, Receipt, Sandwich, ScanLine, Utensils, Wallet } from "lucide-react";
 import { BrandIcon } from "@/components/brand/brand-mark";
 import { QrSvg } from "./art";
 
@@ -29,7 +29,7 @@ export default function LiveDemo({ link }: { link: string }) {
           <div className="ld-dash-body">
             <div className="ld-dash-head"><div><b>Live orders</b><small>The Urban Café</small></div><span className="ld-live"><i /> Live</span></div>
             <div className="ld-metrics">
-              <div><small>Today&apos;s sales</small><strong><span className="ld-rev-a">₹8,450</span><span className="ld-rev-b">₹8,818</span></strong></div>
+              <div><small>Today&apos;s sales</small><strong><span className="ld-rev-a">₹8,450</span><span className="ld-rev-b">₹8,818</span></strong><span className="ld-spark">{[38, 52, 44, 66, 58, 80].map((h, i) => <i key={i} style={{ height: h + "%" }} />)}<i className="ld-spark-new" /></span></div>
               <div><small>Active orders</small><strong><span className="ld-act-a">05</span><span className="ld-act-b">06</span></strong></div>
             </div>
             <div className="ld-orders">
@@ -39,6 +39,7 @@ export default function LiveDemo({ link }: { link: string }) {
               </div>
               <div className="ld-order"><b>Table 02</b><span>2× Classic Burger</span><em className="ld-chip static"><i className="prep">Preparing</i></em></div>
               <div className="ld-order"><b>Table 08</b><span>Paneer Tikka</span><em className="ld-chip static"><i className="ready">Ready</i></em></div>
+              <div className="ld-order"><b>Table 11</b><span>Masala Chai, Samosa</span><em className="ld-chip static"><i className="paid">Paid</i></em></div>
             </div>
           </div>
         </div>
@@ -46,6 +47,8 @@ export default function LiveDemo({ link }: { link: string }) {
 
       <div className="ld-phone" aria-hidden="true">
         <div className="ld-notch" />
+        <div className="ld-glass">
+        <div className="ld-statusbar"><span>9:41</span><span className="ld-bat"><i /></span></div>
         <div className="ld-screen ld-s1">
           <small className="ld-screen-label">Scan to order</small>
           <div className="ld-viewfinder"><QrSvg value={link} /><i className="ld-scanline" /></div>
@@ -54,7 +57,7 @@ export default function LiveDemo({ link }: { link: string }) {
         <div className="ld-screen ld-s2">
           <div className="ld-menu-head"><span><Utensils /></span><div><b>The Urban Café</b><small>Table 05</small></div></div>
           <b className="ld-menu-title">What are you craving?</b>
-          {([[Pizza, "Margherita", "₹249", "a"], [Sandwich, "Classic Burger", "₹149", ""], [Coffee, "Cold Coffee", "₹119", "b"]] as const).map(([Icon, n, p, tap]) => (
+          {([[Pizza, "Margherita", "₹249", "a"], [Sandwich, "Classic Burger", "₹149", ""], [Coffee, "Cold Coffee", "₹119", "b"], [Soup, "Tomato Soup", "₹129", ""]] as const).map(([Icon, n, p, tap]) => (
             <div key={n} className="ld-food"><span className="ld-food-ico"><Icon /></span><div><b>{n}</b><small>{p}</small></div><i className={tap ? "ld-tap-" + tap : ""}>+</i></div>
           ))}
           <div className="ld-cart"><span className="ld-cart-a">Place order · ₹368</span><span className="ld-cart-b"><Check /> Order sent</span></div>
@@ -64,6 +67,7 @@ export default function LiveDemo({ link }: { link: string }) {
           <b className="ld-status-title"><span className="ld-st-a">Being prepared</span><span className="ld-st-b">Ready to serve</span></b>
           <small className="ld-status-sub">Table 05 · 2 items</small>
           <div className="ld-progress"><i /></div>
+          <div className="ld-s3-list"><span><Pizza /> Margherita<em>Cooking</em></span><span><Coffee /> Cold Coffee<em>Ready</em></span></div>
         </div>
         <div className="ld-screen ld-s4">
           <b className="ld-bill-title">Your bill</b>
@@ -71,12 +75,16 @@ export default function LiveDemo({ link }: { link: string }) {
           <div className="ld-bill-row"><span>Cold Coffee</span><span>₹119</span></div>
           <div className="ld-bill-row total"><span>Total</span><span>₹368</span></div>
           <div className="ld-pay"><span className="ld-pay-a">Pay ₹368</span><span className="ld-pay-b"><Check /> Paid</span></div>
-          <div className="ld-stamps"><i /><i /><i /><i className="ld-stamp-new" /><i /></div>
-          <small className="ld-stamp-note">+1 visit stamp</small>
+          <div className="ld-visit"><b>The Urban Café</b><small>Visit card</small>
+            <div className="ld-stamps"><i /><i /><i /><i className="ld-stamp-new" /><i /></div>
+            <small className="ld-stamp-note">+1 visit stamp · 1 more for 10% off</small>
+          </div>
+        </div>
         </div>
       </div>
 
       <div className="ld-toast" aria-hidden="true"><span><BellRing /></span><div><b>New order · Table 05</b><small>Sent to the kitchen</small></div></div>
+      <div className="ld-toast ld-toast-pay" aria-hidden="true"><span><Check /></span><div><b>₹368 received · UPI</b><small>Table 05 · straight to your bank</small></div></div>
       </div>
 
       <ol className="ld-steps" aria-hidden="true">

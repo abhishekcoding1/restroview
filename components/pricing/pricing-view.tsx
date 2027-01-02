@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
+  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, Check, Coffee, Sprout, UtensilsCrossed, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
   Phone, Puzzle, QrCode as QrIcon, Receipt, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
@@ -75,6 +75,9 @@ function QrCode({ text, size = 168 }: { text: string; size?: number }) {
   }, [text, size]);
   return <canvas ref={ref} className="pricing-qr" aria-label="UPI payment QR code" />;
 }
+
+/** One icon per plan, cheapest first; plans past the fourth reuse the last. */
+const PLAN_ICONS = [Sprout, Coffee, UtensilsCrossed, Crown];
 
 /** The live mini screen shown on top of an add-on or service card, if there is one. */
 const FEATURE_ART: Record<string, string> = { ordering: "qr-ordering", billing: "billing", upi: "upi-payments", staff: "staff", inventory: "inventory", loyalty: "visit-rewards", qrdesign: "qr-cards" };
@@ -222,7 +225,7 @@ export default function PricingView({ published, plans, addons, services, trial,
       <LiveRegions />
       <section className="pricing-hero">
         <div className="landing-wrap">
-          <h1>{trial.enabled ? "Start free. Pick a plan later." : "Pick the plan that fits your restaurant."}</h1>
+          <h1>{trial.enabled ? <>Start free. <span>Pick a plan later.</span></> : <>Pick the plan that fits <span>your restaurant.</span></>}</h1>
           <p>{trial.enabled ? `Use every feature free for ${trialName}. Then choose a plan: each includes your digital menu, table QR codes, dashboard and counter payments.` : "Every plan includes your digital menu, table QR codes, dashboard and counter payments. Upgrade anytime, and add only the extras you need."}</p>
           {offersYearly && (
             <div className="cycle-toggle" role="radiogroup" aria-label="Billing period">
@@ -256,12 +259,12 @@ export default function PricingView({ published, plans, addons, services, trial,
       )}
 
       <section className="landing-wrap pricing-grid" style={{ ["--cols" as string]: Math.min(plans.length, 4) }}>
-        {plans.map((p) => {
-          const price = priceOf(p), yearly = cycleOf(p) === "yearly";
+        {plans.map((p, i) => {
+          const price = priceOf(p), yearly = cycleOf(p) === "yearly", PlanIcon = PLAN_ICONS[Math.min(i, PLAN_ICONS.length - 1)];
           return (
             <article key={p.id} className={"plan-card" + (p.popular ? " popular" : "") + (activePlan?.id === p.id ? " mine" : "")}>
               {p.popular && <span className="plan-ribbon"><Crown size={13} /> Most popular</span>}
-              <h2>{p.name}</h2>
+              <div className="plan-head"><span className="plan-icon" aria-hidden="true"><PlanIcon size={21} /></span><h2>{p.name}</h2></div>
               <p className="plan-tagline">{p.tagline}</p>
               <div className="plan-price">
                 {price ? <><b>{inr(yearly ? Math.round(price / 12) : price)}</b><span>/month</span></> : <b>Free</b>}
