@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BadgeIndianRupee, ChevronRight, House, LayoutGrid, LogIn, Menu, ScanLine, ShieldCheck, Store, X } from "lucide-react";
+import { ArrowRight, BadgeIndianRupee, ChevronRight, House, LayoutGrid, LogIn, Menu, Layers, ScanLine, ShieldCheck, X } from "lucide-react";
 import { BrandIcon } from "@/components/brand/brand-mark";
 import "@/styles/base/mobile-nav.css";
 
@@ -8,7 +8,7 @@ const LINKS = [
   { label: "Home", href: "/", detail: "Back to the start", icon: House, key: "home" },
   { label: "Features", href: "/#features", detail: "Everything in one workspace", icon: LayoutGrid, key: "features" },
   { label: "How it works", href: "/#how-it-works", detail: "From table to kitchen", icon: ScanLine, key: "how" },
-  { label: "For restaurants", href: "/#your-brand", detail: "Your logo, your colours", icon: Store, key: "brand" },
+  { label: "Services", href: "/services", detail: "Software, websites & more", icon: Layers, key: "services" },
   { label: "Pricing", href: "/pricing", detail: "Plans for every restaurant", icon: BadgeIndianRupee, key: "pricing" },
 ];
 

@@ -5,7 +5,7 @@
  *
  * Plan = ['id','name','tagline','monthly','yearly','features' => [keys],'maxTables','extras' => [..],'popular','active']
  * Service = ['id','name','tagline','price','includes' => [..],'active']
- * Pricing = ['version','published','plans','addons' => [key => price],'services','payment' => ['upi','name','note','online'],'defaultPlan','trial' => ['enabled','days','features']]
+ * Pricing = ['version','published','plans','addons' => [key => price],'services','payment' => ['upi','name','note','online'],'whatsapp','defaultPlan','trial' => ['enabled','days','features']]
  */
 
 /** "1 month" for 30 days, otherwise "14 days". */
@@ -23,7 +23,13 @@ const QR_DESIGN_SERVICE = [
 ];
 
 /** The current shape of stored pricing. */
-const PRICING_VERSION = 2;
+const PRICING_VERSION = 3;
+/** Website development: a fixed package of pages; hosting and domain belong to the customer. */
+const WEBSITE_SERVICE = [
+    'id' => 'website', 'name' => 'Website development', 'tagline' => 'A website for your business, built by our team. Separate from the RestroView software.', 'price' => 14999,
+    'includes' => ['5 pages: Home, About, Gallery, Contact & Blog', 'Hosting & domain are yours, bought in your name', 'More pages at an extra charge', 'Online store (e-commerce) quoted separately'],
+    'active' => true,
+];
 /** The free plan every restaurant can use: two tables, QR ordering and counter billing. */
 const BASIC_PLAN = [
     'id' => 'basic', 'name' => 'Basic', 'tagline' => 'Start free: QR ordering and counter billing for 2 tables.', 'monthly' => 0, 'yearly' => 0,
@@ -44,15 +50,9 @@ const DEFAULT_PRICING = [
         ['id' => 'premium', 'name' => 'Premium', 'tagline' => 'Every module, including UPI payments, visit rewards and inventory.', 'monthly' => 1499, 'yearly' => 14990, 'features' => ['ordering', 'billing', 'loyalty', 'staff', 'branding', 'inventory', 'upi', 'qrdesign'], 'maxTables' => 0, 'extras' => ['UPI & QR payments included', 'QR card designs included', 'Dedicated onboarding call'], 'popular' => false, 'active' => true],
     ],
     'addons' => ['ordering' => 0, 'billing' => 0, 'loyalty' => 249, 'staff' => 0, 'branding' => 0, 'inventory' => 0, 'upi' => 199, 'qrdesign' => 0],
-    'services' => [
-        [
-            'id' => 'website', 'name' => 'Website development', 'tagline' => "Your restaurant's own website, designed and launched by our team.", 'price' => 4999,
-            'includes' => ['Custom website with your menu & photos', 'Branding: logo, colours & design', 'SEO so guests find you on Google', 'Domain, hosting & WhatsApp button set up'],
-            'active' => true,
-        ],
-        QR_DESIGN_SERVICE,
-    ],
+    'services' => [WEBSITE_SERVICE, QR_DESIGN_SERVICE],
     'payment' => ['upi' => '', 'name' => 'RestroView', 'note' => '', 'online' => false],
+    'whatsapp' => '',
     'defaultPlan' => '',
     'trial' => ['enabled' => true, 'days' => 30, 'features' => FEATURE_KEYS],
 ];
@@ -163,6 +163,9 @@ function sanitizePricing(mixed $v): array|string
     $pay = is_array($p['payment'] ?? null) ? $p['payment'] : [];
     $upi = pricing_text($pay['upi'] ?? null, 60);
     if ($upi !== '' && !preg_match('/^[\w.\-]{2,}@[a-z][\w.\-]*$/iD', $upi)) return 'Enter a valid UPI ID, like restroview@okaxis.';
+    $wa = $p['whatsapp'] ?? '';
+    $whatsapp = ltrim((string) preg_replace('/\D/', '', is_scalar($wa) ? (string) $wa : ''), '0');
+    if ($whatsapp !== '' && !preg_match('/^\d{10,15}$/D', $whatsapp)) return 'Enter a valid WhatsApp number, like 98765 43210.';
     $wanted = pricing_text($p['defaultPlan'] ?? null, 24);
     $defaultPlan = '';
     foreach ($plans as $x) if ($x['id'] === $wanted) { $defaultPlan = $wanted; break; }
@@ -194,11 +197,22 @@ function sanitizePricing(mixed $v): array|string
         foreach ($services as &$s) if ($s['id'] === QR_DESIGN_SERVICE['id']) $s['active'] = false;
         unset($s);
     }
+    // Version 3: website development is a fixed package (5 pages, the customer's own hosting and domain).
+    if ($version < 3 && pricing_is_list($p['services'] ?? null)) {
+        foreach ($services as &$s) {
+            if ($s['id'] === WEBSITE_SERVICE['id']) {
+                $s['tagline'] = WEBSITE_SERVICE['tagline'];
+                $s['price'] = WEBSITE_SERVICE['price'];
+                $s['includes'] = WEBSITE_SERVICE['includes'];
+            }
+        }
+        unset($s);
+    }
     $payName = pricing_text($pay['name'] ?? null, 40);
     $pricing = [
         'version' => PRICING_VERSION, 'published' => ($p['published'] ?? null) === true, 'plans' => $plans, 'addons' => $addons, 'services' => $services,
         'payment' => ['upi' => $upi, 'name' => $payName !== '' ? $payName : 'RestroView', 'note' => pricing_text($pay['note'] ?? null, 200), 'online' => ($pay['online'] ?? null) === true],
-        'defaultPlan' => $defaultPlan, 'trial' => $trial,
+        'whatsapp' => $whatsapp, 'defaultPlan' => $defaultPlan, 'trial' => $trial,
     ];
     if ($pricing['published']) {
         $anyActive = false;
@@ -271,4 +285,12 @@ function pricing_en_in(float|int $n, int $maxFrac = 2): string
 function inr(float|int $n): string
 {
     return '₹' . pricing_en_in($n, 2);
+}
+
+/** Chat link for a WhatsApp number; a 10-digit number is taken as Indian (+91). */
+function whatsappLink(string $number, string $text = ''): string
+{
+    $d = (string) preg_replace('/\D/', '', $number);
+    if ($d === '') return '';
+    return 'https://wa.me/' . (strlen($d) === 10 ? '91' . $d : $d) . ($text !== '' ? '?text=' . rawurlencode($text) : '');
 }

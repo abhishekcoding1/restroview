@@ -277,7 +277,7 @@ export default function PricingView({ published, plans, addons, services, trial,
               <div className="plan-price">
                 {price ? <><b>{inr(yearly ? Math.round(price / 12) : price)}</b><span>/month</span></> : <b>Free</b>}
               </div>
-              <p className="plan-billed">{!price ? "No payment needed" : yearly ? `Billed ${inr(price)} yearly · save ${yearlySaving(p)}%` : cycle === "yearly" ? "Monthly billing only" : "Billed monthly"}</p>
+              <p className="plan-billed">{!price ? "No payment needed" : yearly ? `Billed ${inr(price)} yearly · save ${yearlySaving(p)}%` : cycle === "yearly" ? "Monthly billing only" : "\u00a0"}</p>
               {cta(p)}
               <ul className="plan-list">
                 <li className="tables"><Grid2X2 size={16} />{p.maxTables ? `${p.maxTables} tables with QR codes` : "Unlimited tables"}</li>

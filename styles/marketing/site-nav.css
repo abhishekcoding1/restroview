@@ -1,0 +1,42 @@
+/* Header "Services" menu and the WhatsApp button of the public website (components/layout/marketing-shell.tsx). */
+
+/* Services menu: opens on hover or keyboard focus, no script needed. */
+.landing-header .header-inner{position:relative}
+.landing-header .landing-nav{align-self:stretch}
+.nav-drop{display:flex;align-items:center;align-self:stretch}
+.landing-header .landing-nav .nav-drop-link{display:inline-flex;align-items:center;gap:4px}
+.nav-drop-link svg{transition:transform .2s}
+.nav-drop:hover .nav-drop-link,.nav-drop:focus-within .nav-drop-link{color:#112b3e}
+.nav-drop:hover .nav-drop-link svg,.nav-drop:focus-within .nav-drop-link svg{transform:rotate(180deg)}
+.nav-mega{position:absolute;top:100%;left:50%;z-index:30;width:min(1080px,calc(100vw - 40px));padding-top:4px;transform:translate(-50%,10px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .25s cubic-bezier(.16,1,.3,1),visibility 0s linear .25s}
+.nav-drop:hover .nav-mega,.nav-drop:focus-within .nav-mega{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0);transition-delay:0s}
+.nav-mega-inner{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 250px;gap:6px;padding:12px;background:#fff;border:1px solid #e3eaf0;border-radius:22px;box-shadow:0 26px 60px #0b2a4324,0 2px 6px #0b2a430d}
+.nav-mega-group{padding:10px 6px}
+.nav-mega-label{display:block;margin:0 10px 8px;font-size:11.5px;font-weight:750;letter-spacing:1.2px;text-transform:uppercase;color:#9c6008}
+.nav-mega-items{display:flex;flex-direction:column;gap:2px}
+.nav-mega-group.software .nav-mega-items{display:grid;grid-template-columns:1fr 1fr}
+.landing-header .nav-mega a.nav-mega-item{display:flex;align-items:flex-start;gap:12px;padding:11px 10px;border-radius:13px;white-space:normal;color:inherit;font-weight:inherit;transition:background .15s}
+.landing-header .nav-mega a.nav-mega-item:hover,.landing-header .nav-mega a.nav-mega-item:focus-visible{background:#f3f7fa}
+.nav-mega-ico{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#fff3dc;color:#b07415;transition:background .15s,color .15s}
+.nav-mega-item:hover .nav-mega-ico,.nav-mega-item:focus-visible .nav-mega-ico{background:#18364a;color:#f4ae1f}
+.nav-mega-text b{display:block;font-size:14px;font-weight:700;color:#112b3e;letter-spacing:-.1px;line-height:1.35}
+.nav-mega-text small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:#627587}
+.nav-mega-promo{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;min-height:250px;padding:22px;border-radius:16px;color:#fff;background:radial-gradient(ellipse 80% 60% at 85% 8%,#f4ae1f45,transparent 70%),linear-gradient(160deg,#18364a,#0b2a43)}
+.nav-mega-promo:before{content:"";position:absolute;z-index:-1;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;border:1px solid #ffffff24;box-shadow:0 0 0 26px #ffffff08,0 0 0 52px #ffffff05}
+.nav-mega-promo b{font-size:19px;font-weight:750;line-height:1.25;letter-spacing:-.3px}
+.landing-header .nav-mega-promo a:not(.nav-mega-all){align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;background:#f4ae1f;color:#112b3e;font-size:13.5px;font-weight:700}
+.landing-header .nav-mega-promo a:not(.nav-mega-all):hover{background:#ffc04a}
+.landing-header .nav-mega-promo .nav-mega-all{color:#c9d8e3;font-size:13px;font-weight:600}
+.landing-header .nav-mega-promo .nav-mega-all:hover{color:#fff}
+@media(max-width:1180px){.nav-mega-inner{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.nav-mega-promo{display:none}}
+@media(prefers-reduced-motion:reduce){.nav-mega,.nav-drop-link svg{transition:none}}
+
+/* WhatsApp chat button, bottom right on every public page. */
+.wa-float{position:fixed;right:22px;bottom:22px;z-index:30;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#25d366;color:#fff;box-shadow:0 10px 28px #128c4a55,0 2px 6px #0000001f;transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s}
+.wa-float:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:#25d366;animation:wa-pulse 2.6s ease-out infinite}
+.wa-float:hover{transform:translateY(-2px) scale(1.05);box-shadow:0 14px 32px #128c4a66,0 2px 6px #0000001f}
+.wa-float:focus-visible{outline:3px solid #e69910;outline-offset:3px}
+@keyframes wa-pulse{0%{transform:scale(1);opacity:.45}70%,100%{transform:scale(1.55);opacity:0}}
+@media(max-width:600px){.wa-float{right:16px;bottom:16px;width:54px;height:54px}}
+@media(prefers-reduced-motion:reduce){.wa-float{transition:none}.wa-float:before{display:none}}
+@media print{.wa-float{display:none}}

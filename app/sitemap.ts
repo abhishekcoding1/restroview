@@ -8,6 +8,7 @@ export default function sitemap() {
   return [
     page("/", 1, "weekly"),
     page("/pricing", 0.9, "weekly"),
+    page("/services", 0.8, "monthly"),
     ...LOCATIONS.map((l) => page("/" + l.slug, 0.9, "monthly")),
     page("/signup", 0.7, "monthly"),
     page("/login", 0.3, "yearly"),

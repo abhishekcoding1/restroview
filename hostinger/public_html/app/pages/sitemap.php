@@ -3,7 +3,7 @@
 function page(Req $req): Response
 {
     $now = gmdate('Y-m-d\TH:i:s.v\Z');
-    $pages = [['/', 1, 'weekly'], ['/pricing', 0.9, 'weekly']];
+    $pages = [['/', 1, 'weekly'], ['/pricing', 0.9, 'weekly'], ['/services', 0.8, 'monthly']];
     foreach (seo_data()['locations'] as $l) $pages[] = ['/' . $l['slug'], 0.9, 'monthly'];
     $pages[] = ['/signup', 0.7, 'monthly'];
     $pages[] = ['/login', 0.3, 'yearly'];

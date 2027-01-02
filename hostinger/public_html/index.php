@@ -45,6 +45,7 @@ const API_ROUTES = [
 const PAGE_ROUTES = [
     '/' => 'home',
     '/pricing' => 'pricing',
+    '/services' => 'services',
     '/login' => 'login',
     '/signup' => 'signup',
     '/forgot' => 'forgot',

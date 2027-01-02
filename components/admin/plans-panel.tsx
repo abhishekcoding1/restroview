@@ -187,6 +187,11 @@ export function PricingEditor({ pricing, paymentQr, gateway, onSave, onSaveQr }:
           <label className="field"><span>Payee name</span><input value={draft.payment.name} maxLength={40} onChange={(e) => setDraft({ ...draft, payment: { ...draft.payment, name: e.target.value } })} /></label>
           <label className="field"><span>Note for owners (optional)</span><textarea rows={2} maxLength={200} value={draft.payment.note} placeholder="e.g. Plans are activated within one working day." onChange={(e) => setDraft({ ...draft, payment: { ...draft.payment, note: e.target.value } })} /></label>
         </section>
+        <section className="platform-card">
+          <h2>WhatsApp button on the website</h2>
+          <p className="muted">Visitors of the public website (home, pricing, services) see a WhatsApp button at the bottom that opens a chat with this number. It never shows in restaurant dashboards. Leave empty to hide it.</p>
+          <label className="field"><span>WhatsApp number</span><input inputMode="tel" value={draft.whatsapp} placeholder="98765 43210" maxLength={20} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value.replace(/\D/g, "") })} /></label>
+        </section>
       </div>
 
       <div className={"pricing-savebar" + (dirty ? " dirty" : "")}>

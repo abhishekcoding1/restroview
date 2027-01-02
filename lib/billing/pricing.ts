@@ -46,6 +46,8 @@ export type Pricing = {
    * Super Admin. Online: Razorpay checkout that activates the plan automatically (needs API keys).
    */
   payment: { upi: string; name: string; note: string; online: boolean };
+  /** WhatsApp number behind the chat button on the public website (digits, country code first). "" = no button. */
+  whatsapp: string;
   /** Plan every new restaurant starts on when there is no free trial. Its features are switched on automatically. */
   defaultPlan: string;
   /** Free trial for new restaurants: on/off, its length and the modules it includes (add-ons too). */
@@ -76,7 +78,14 @@ const QR_DESIGN_SERVICE: Service = {
 };
 
 /** The current shape of stored pricing. */
-export const PRICING_VERSION = 2;
+export const PRICING_VERSION = 3;
+/** Website development: a fixed package of pages; hosting and domain belong to the customer. */
+const WEBSITE_SERVICE: Service = {
+  id: "website", name: "Website development", tagline: "A website for your business, built by our team. Separate from the RestroView software.", price: 14999,
+  includes: ["5 pages: Home, About, Gallery, Contact & Blog", "Hosting & domain are yours, bought in your name", "More pages at an extra charge", "Online store (e-commerce) quoted separately"],
+  active: true,
+};
+
 /** The free plan every restaurant can use: two tables, QR ordering and counter billing. */
 const BASIC_PLAN: Plan = {
   id: "basic", name: "Basic", tagline: "Start free: QR ordering and counter billing for 2 tables.", monthly: 0, yearly: 0,
@@ -97,15 +106,9 @@ export const DEFAULT_PRICING: Pricing = {
     { id: "premium", name: "Premium", tagline: "Every module, including UPI payments, visit rewards and inventory.", monthly: 1499, yearly: 14990, features: ["ordering", "billing", "loyalty", "staff", "branding", "inventory", "upi", "qrdesign"], maxTables: 0, extras: ["UPI & QR payments included", "QR card designs included", "Dedicated onboarding call"], popular: false, active: true },
   ],
   addons: { ordering: 0, billing: 0, loyalty: 249, staff: 0, branding: 0, inventory: 0, upi: 199, qrdesign: 0 },
-  services: [
-    {
-      id: "website", name: "Website development", tagline: "Your restaurant's own website, designed and launched by our team.", price: 4999,
-      includes: ["Custom website with your menu & photos", "Branding: logo, colours & design", "SEO so guests find you on Google", "Domain, hosting & WhatsApp button set up"],
-      active: true,
-    },
-    QR_DESIGN_SERVICE,
-  ],
+  services: [WEBSITE_SERVICE, QR_DESIGN_SERVICE],
   payment: { upi: "", name: "RestroView", note: "", online: false },
+  whatsapp: "",
   defaultPlan: "",
   trial: { enabled: true, days: 30, features: [...FEATURE_KEYS] },
 };
@@ -164,6 +167,8 @@ export function sanitizePricing(v: unknown): Pricing | string {
   const pay = (p.payment ?? {}) as Record<string, unknown>;
   const upi = text(pay.upi, 60);
   if (upi && !/^[\w.\-]{2,}@[a-z][\w.\-]*$/i.test(upi)) return "Enter a valid UPI ID, like restroview@okaxis.";
+  const whatsapp = String(p.whatsapp ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  if (whatsapp && !/^\d{10,15}$/.test(whatsapp)) return "Enter a valid WhatsApp number, like 98765 43210.";
   const wanted = text(p.defaultPlan, 24);
   const defaultPlan = plans.some((x) => x.id === wanted) ? wanted : "";
   const t = (p.trial && typeof p.trial === "object" ? p.trial : DEFAULT_PRICING.trial) as Record<string, unknown>;
@@ -179,7 +184,11 @@ export function sanitizePricing(v: unknown): Pricing | string {
     for (const k of FEATURE_KEYS) if (!SINGLE_ADDONS.includes(k)) addons[k] = 0;
     for (const s of services) if (s.id === QR_DESIGN_SERVICE.id) s.active = false;
   }
-  const pricing: Pricing = { version: PRICING_VERSION, published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, defaultPlan, trial };
+  // Version 3: website development is a fixed package (5 pages, the customer's own hosting and domain).
+  if ((Number(p.version) || 0) < 3 && Array.isArray(p.services)) {
+    for (const s of services) if (s.id === WEBSITE_SERVICE.id) Object.assign(s, { tagline: WEBSITE_SERVICE.tagline, price: WEBSITE_SERVICE.price, includes: [...WEBSITE_SERVICE.includes] });
+  }
+  const pricing: Pricing = { version: PRICING_VERSION, published: p.published === true, plans, addons, services, payment: { upi, name: text(pay.name, 40) || "RestroView", note: text(pay.note, 200), online: pay.online === true }, whatsapp, defaultPlan, trial };
   if (pricing.published && !plans.some((x) => x.active)) return "Add at least one active plan before publishing the pricing page.";
   return pricing;
 }
@@ -199,4 +208,9 @@ export const trialFeatures = (keys: readonly string[]): Features =>
 
 export const priceFor = (plan: Plan, cycle: "monthly" | "yearly") => (cycle === "yearly" ? plan.yearly : plan.monthly);
 export const yearlySaving = (plan: Plan) => (plan.yearly > 0 && plan.monthly > 0 ? Math.max(0, Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100)) : 0);
+/** Chat link for a WhatsApp number; a 10-digit number is taken as Indian (+91). */
+export const whatsappLink = (number: string, text = "") => {
+  const d = number.replace(/\D/g, "");
+  return d ? `https://wa.me/${d.length === 10 ? "91" + d : d}${text ? "?text=" + encodeURIComponent(text) : ""}` : "";
+};
 export const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });

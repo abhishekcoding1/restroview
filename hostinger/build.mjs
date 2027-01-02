@@ -19,12 +19,12 @@ const views = resolve(out, "app/views");
 const pagesDir = resolve(here, "frontend/pages");
 
 /** Entry name → page file. */
-const PAGES = ["home", "pricing", "city-batala", "city-amritsar", "city-gurdaspur", "login", "signup", "forgot", "reset", "setup", "dashboard", "business-account", "admin", "restaurant-site"];
+const PAGES = ["home", "pricing", "services", "city-batala", "city-amritsar", "city-gurdaspur", "login", "signup", "forgot", "reset", "setup", "dashboard", "business-account", "admin", "restaurant-site"];
 /** Pages drawn ahead as HTML (the same for every visitor). */
-const PRERENDER = ["home", "pricing", "city-batala", "city-amritsar", "city-gurdaspur", "login", "signup", "forgot"];
+const PRERENDER = ["home", "pricing", "services", "city-batala", "city-amritsar", "city-gurdaspur", "login", "signup", "forgot"];
 /** Where each page's title and description are defined (Next.js `metadata` exports). */
 const METADATA = {
-  home: "app/(marketing)/page.tsx", pricing: "app/(marketing)/pricing/page.tsx",
+  home: "app/(marketing)/page.tsx", pricing: "app/(marketing)/pricing/page.tsx", services: "app/(marketing)/services/page.tsx",
   "city-batala": "app/(cities)/restaurant-software-batala/page.tsx", "city-amritsar": "app/(cities)/restaurant-software-amritsar/page.tsx", "city-gurdaspur": "app/(cities)/restaurant-software-gurdaspur/page.tsx",
   login: "app/(auth)/login/page.tsx", signup: "app/(auth)/signup/page.tsx", forgot: "app/(auth)/forgot/page.tsx", reset: "app/(auth)/reset/page.tsx",
   setup: "app/(restaurant)/setup/page.tsx", dashboard: "app/(restaurant)/dashboard/page.tsx", "business-account": "app/(restaurant)/business-account/page.tsx", admin: "app/(admin)/admin/page.tsx",
@@ -36,6 +36,8 @@ const SHIMS = {
   [resolve(repo, "lib/seo/site.ts")]: resolve(here, "frontend/shims/site.ts"),
   [resolve(repo, "lib/account/auth.ts")]: resolve(here, "frontend/shims/auth.ts"),
   [resolve(repo, "lib/account/business-access.ts")]: resolve(here, "frontend/shims/business-access.ts"),
+  // PHP prints the WhatsApp button itself, with the number the Super Admin saved (app/lib/core/view.php).
+  [resolve(repo, "components/layout/whatsapp-button.tsx")]: resolve(here, "frontend/shims/whatsapp-button.tsx"),
 };
 const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
 const shimPlugin = {
