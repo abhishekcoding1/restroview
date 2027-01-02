@@ -1,0 +1,174 @@
+/*
+ * Hero demo (components/landing/live-demo.tsx): one order from scan to payment in a 16s loop.
+ * Each step owns a quarter: 0-25% scan, 25-50% order, 50-75% kitchen, 75-100% pay.
+ * Everything is sized in cqw, so the whole stage scales with its column (1cqw = 6px at full size).
+ */
+.ld{--t:16s;--ease:cubic-bezier(.16,1,.3,1);position:relative;width:100%;max-width:660px;margin-left:auto;container-type:inline-size;font-family:inherit;color:#112b3e}
+.ld-stage{position:relative;height:93cqw}
+.ld *{box-sizing:border-box}
+.ld svg{width:1em;height:1em;flex:none}
+
+/* Dashboard */
+.ld-dash{position:absolute;left:30cqw;top:0;width:70cqw;height:53cqw;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:2.6cqw;box-shadow:0 3cqw 8cqw #0000004d,0 0 0 1px #ffffff14}
+.ld-dash-top{display:flex;align-items:center;gap:1.6cqw;padding:1.5cqw 2cqw;background:#f4f7f9;border-bottom:1px solid #e3eaf0;font-size:1.7cqw;font-weight:650;color:#6b7f8e}
+.ld-dots{display:flex;gap:.7cqw}.ld-dots i{width:1.1cqw;height:1.1cqw;border-radius:50%;background:#d3dde5}.ld-dots i:first-child{background:#f4ae1f}
+.ld-dash-shell{flex:1;display:flex;min-height:0}
+.ld-dash-side{width:7cqw;flex:none;display:flex;flex-direction:column;align-items:center;gap:1.3cqw;padding:1.6cqw 0;border-right:1px solid #edf1f4}
+.ld-dash-brand{margin-bottom:.6cqw}.ld-dash-brand svg,.ld-dash-brand img{width:3.6cqw;height:3.6cqw}
+.ld-dash-side span{display:grid;place-items:center;width:4.2cqw;height:4.2cqw;border-radius:1.1cqw;color:#8a9bab;font-size:2.2cqw}
+.ld-dash-side span.on{background:#fff1d6;color:#9c6008}
+.ld-dash-body{flex:1;min-width:0;padding:2cqw 2.2cqw;background:#f8fafb;display:flex;flex-direction:column;gap:1.6cqw}
+.ld-dash-head{display:flex;align-items:flex-start;justify-content:space-between}
+.ld-dash-head b{display:block;font-size:2.7cqw;font-weight:800;letter-spacing:-.03em}
+.ld-dash-head small{display:block;font-size:1.7cqw;color:#7a8c9a;margin-top:.3cqw}
+.ld-live{display:flex;align-items:center;gap:.7cqw;font-size:1.6cqw;font-weight:700;color:#2f8a5b}
+.ld-live i{width:1cqw;height:1cqw;border-radius:50%;background:#2f8a5b;animation:ld-blink 1.6s ease-in-out infinite}
+.ld-metrics{display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}
+.ld-metrics>div{padding:1.4cqw 1.6cqw;background:#fff;border:1px solid #e3eaf0;border-radius:1.6cqw}
+.ld-metrics small{display:block;font-size:1.5cqw;color:#7a8c9a}
+.ld-metrics strong{position:relative;display:block;height:3.6cqw;margin-top:.5cqw;font-size:3cqw;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ld-metrics strong span{position:absolute;left:0;top:0}.ld-rev-b,.ld-act-b{opacity:0}
+.ld-orders{display:flex;flex-direction:column;gap:1cqw}
+.ld-order{display:grid;grid-template-columns:9cqw minmax(0,1fr) auto;align-items:center;gap:1cqw;padding:1.3cqw 1.5cqw;background:#fff;border:1px solid #e3eaf0;border-radius:1.5cqw;font-size:1.6cqw}
+.ld-order b{font-size:1.75cqw;font-weight:750}
+.ld-order span{color:#6b7f8e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-chip{position:relative;display:grid;min-width:10cqw;height:3cqw;font-style:normal}
+.ld-chip i{grid-area:1/1;display:grid;place-items:center;padding:0 1cqw;border-radius:.9cqw;font-size:1.45cqw;font-weight:750;font-style:normal;white-space:nowrap}
+.ld-chip .new{background:#e6eef8;color:#3c6a99}.ld-chip .prep{background:#fff1d6;color:#9c6008}.ld-chip .ready{background:#e3f3e8;color:#2f7d4f}.ld-chip .paid{background:#112b3e;color:#fff}
+
+/* Phone */
+.ld-phone{position:absolute;left:3cqw;top:6cqw;width:34cqw;height:62cqw;padding:1.4cqw;background:#0b1c2a;border-radius:5cqw;box-shadow:0 4cqw 9cqw #00000066,inset 0 0 0 1px #ffffff1f}
+.ld-notch{position:absolute;z-index:3;left:50%;top:2.2cqw;width:9cqw;height:2cqw;border-radius:2cqw;background:#0b1c2a;transform:translateX(-50%)}
+.ld-screen{position:absolute;inset:1.4cqw;padding:5.4cqw 2.4cqw 2.4cqw;border-radius:3.8cqw;background:#fff;display:flex;flex-direction:column;overflow:hidden;opacity:0}
+
+.ld-screen-label{font-size:1.7cqw;font-weight:700;color:#7a8c9a;text-align:center}
+.ld-viewfinder{position:relative;margin:2.4cqw auto 0;width:88%;aspect-ratio:1;padding:2.2cqw;border-radius:2.2cqw;background:#f4f7f9;overflow:hidden}
+.ld-viewfinder:before{content:"";position:absolute;inset:1.2cqw;--c:#f4ae1f;--l:22%;--w:.5cqw;background:linear-gradient(var(--c),var(--c)) 0 0/var(--l) var(--w),linear-gradient(var(--c),var(--c)) 0 0/var(--w) var(--l),linear-gradient(var(--c),var(--c)) 100% 0/var(--l) var(--w),linear-gradient(var(--c),var(--c)) 100% 0/var(--w) var(--l),linear-gradient(var(--c),var(--c)) 0 100%/var(--l) var(--w),linear-gradient(var(--c),var(--c)) 0 100%/var(--w) var(--l),linear-gradient(var(--c),var(--c)) 100% 100%/var(--l) var(--w),linear-gradient(var(--c),var(--c)) 100% 100%/var(--w) var(--l);background-repeat:no-repeat}
+.ld-viewfinder svg{width:100%;height:100%}
+.ld-scanline{position:absolute;left:8%;right:8%;top:10%;height:.5cqw;border-radius:1cqw;background:#f4ae1f;box-shadow:0 0 2cqw #f4ae1f;animation:ld-scan 1.8s ease-in-out infinite alternate}
+.ld-found{display:flex;align-items:center;justify-content:center;gap:.8cqw;margin-top:auto;padding:1.4cqw;border-radius:1.4cqw;background:#e3f3e8;color:#2f7d4f;font-size:1.6cqw;font-weight:750;opacity:0}
+
+.ld-menu-head{display:flex;align-items:center;gap:1.2cqw;padding:1.4cqw;border-radius:1.6cqw;background:#18364a;color:#fff}
+.ld-menu-head>span{display:grid;place-items:center;width:4.2cqw;height:4.2cqw;border-radius:1.1cqw;background:#f4ae1f;color:#18364a;font-size:2.2cqw}
+.ld-menu-head b{display:block;font-size:1.7cqw}.ld-menu-head small{display:block;font-size:1.35cqw;color:#c9d8e3}
+.ld-menu-title{margin:1.8cqw 0 1cqw;font-size:2.2cqw;font-weight:800;letter-spacing:-.02em}
+.ld-food{display:flex;align-items:center;gap:1cqw;margin-bottom:1cqw;padding:1cqw;border:1px solid #e8edf1;border-radius:1.4cqw}
+.ld-food-ico{display:grid;place-items:center;width:3.8cqw;height:3.8cqw;border-radius:1cqw;background:#fbf1df;color:#b07415;font-size:2cqw}
+.ld-food div{flex:1;min-width:0}.ld-food b{display:block;font-size:1.55cqw;white-space:nowrap}.ld-food small{display:block;font-size:1.45cqw;font-weight:700;margin-top:.2cqw}
+.ld-food i{display:grid;place-items:center;width:3cqw;height:3cqw;border-radius:.9cqw;background:#eef3f7;color:#18364a;font-style:normal;font-weight:800;font-size:2cqw}
+.ld-cart{position:relative;display:grid;margin-top:auto;height:5cqw;border-radius:1.4cqw;background:#18364a;color:#fff;font-size:1.65cqw;font-weight:750}
+.ld-cart span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:.8cqw}
+.ld-cart-b{opacity:0;background:#2f8a5b;border-radius:1.4cqw}
+
+.ld-s3{align-items:center;justify-content:center;text-align:center}
+.ld-status-ico{display:grid;place-items:center;width:10cqw;height:10cqw;border-radius:50%;background:#fff1d6;color:#9c6008;font-size:4.6cqw}
+.ld-status-title{position:relative;display:grid;margin-top:2.4cqw;font-size:2.4cqw;font-weight:800;letter-spacing:-.02em}
+.ld-status-title span{grid-area:1/1}.ld-st-b{opacity:0;color:#2f7d4f}
+.ld-status-sub{margin-top:.6cqw;font-size:1.6cqw;color:#7a8c9a}
+.ld-progress{width:80%;height:1cqw;margin-top:2.4cqw;border-radius:1cqw;background:#eef3f7;overflow:hidden}
+.ld-progress i{display:block;width:0;height:100%;border-radius:1cqw;background:#f4ae1f}
+
+.ld-bill-title{font-size:2.4cqw;font-weight:800;letter-spacing:-.02em;margin-bottom:1.4cqw}
+.ld-bill-row{display:flex;justify-content:space-between;padding:1.1cqw 0;border-bottom:1px dashed #dfe6ec;font-size:1.6cqw;color:#4d6273}
+.ld-bill-row.total{border:0;font-weight:800;color:#112b3e;font-size:1.9cqw}
+.ld-pay{position:relative;display:grid;height:5cqw;margin-top:1.6cqw;border-radius:1.4cqw;background:#f4ae1f;color:#112b3e;font-size:1.7cqw;font-weight:800}
+.ld-pay span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:.8cqw;border-radius:1.4cqw}
+.ld-pay-b{opacity:0;background:#2f8a5b;color:#fff}
+.ld-stamps{display:flex;justify-content:center;gap:1cqw;margin-top:auto}
+.ld-stamps i{width:3.2cqw;height:3.2cqw;border-radius:50%;border:.35cqw dashed #cfdbe4}
+.ld-stamps i:nth-child(-n+3){border:0;background:#f4ae1f}
+.ld-stamp-note{margin-top:1cqw;text-align:center;font-size:1.5cqw;font-weight:750;color:#9c6008;opacity:0}
+
+/* Notification */
+.ld-toast{position:absolute;left:37cqw;top:44cqw;display:flex;align-items:center;gap:1.4cqw;padding:1.6cqw 2.2cqw 1.6cqw 1.6cqw;background:#fff;border-radius:2cqw;box-shadow:0 2.4cqw 6cqw #0000004d;opacity:0}
+.ld-toast>span{display:grid;place-items:center;width:5cqw;height:5cqw;border-radius:1.4cqw;background:#f4ae1f;color:#112b3e;font-size:2.4cqw}
+.ld-toast b{display:block;font-size:1.9cqw;font-weight:800;white-space:nowrap}.ld-toast small{display:block;font-size:1.6cqw;color:#6b7f8e;margin-top:.2cqw}
+
+/* Steps */
+.ld-steps{position:absolute;left:42cqw;top:57cqw;width:58cqw;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.8cqw}
+.ld-step{position:relative;display:flex;align-items:center;gap:1.8cqw;padding:1.3cqw 1.6cqw;border-radius:1.8cqw;overflow:hidden;color:#8fa6b8;transition:none}
+.ld-step-ico{display:grid;place-items:center;width:5cqw;height:5cqw;border-radius:1.4cqw;background:#ffffff0f;color:#8fa6b8;font-size:2.3cqw}
+.ld-step b{display:block;font-size:2.15cqw;font-weight:700;color:#c3d3df;letter-spacing:-.01em}
+.ld-step small{display:block;font-size:1.65cqw;margin-top:.2cqw;color:#7f97aa}
+.ld-step-bar{position:absolute;left:0;bottom:0;height:.35cqw;width:0;background:#f4ae1f}
+
+/* Phones: the steps move under the stage at a readable size. */
+@container (max-width:520px){
+  .ld-stage{height:70cqw}
+  .ld-steps{position:static;width:auto;margin-top:18px;gap:4px}
+  .ld-step{gap:12px;padding:10px 12px;border-radius:12px}
+  .ld-step-ico{width:34px;height:34px;border-radius:10px;font-size:17px}
+  .ld-step b{font-size:14.5px}.ld-step small{font-size:12.5px}
+  .ld-step-bar{height:2px}
+}
+
+/* ---- The loop ---- */
+.ld-s1{animation:ld-q1 var(--t) infinite}.ld-s2{animation:ld-q2 var(--t) infinite}.ld-s3{animation:ld-q3 var(--t) infinite}.ld-s4{animation:ld-q4 var(--t) infinite}
+.ld-step-1{animation:ld-on1 var(--t) infinite}.ld-step-2{animation:ld-on2 var(--t) infinite}.ld-step-3{animation:ld-on3 var(--t) infinite}.ld-step-4{animation:ld-on4 var(--t) infinite}
+.ld-step-1 .ld-step-bar{animation:ld-bar1 var(--t) linear infinite}.ld-step-2 .ld-step-bar{animation:ld-bar2 var(--t) linear infinite}.ld-step-3 .ld-step-bar{animation:ld-bar3 var(--t) linear infinite}.ld-step-4 .ld-step-bar{animation:ld-bar4 var(--t) linear infinite}
+.ld-step-1 .ld-step-ico{animation:ld-ico1 var(--t) infinite}.ld-step-2 .ld-step-ico{animation:ld-ico2 var(--t) infinite}.ld-step-3 .ld-step-ico{animation:ld-ico3 var(--t) infinite}.ld-step-4 .ld-step-ico{animation:ld-ico4 var(--t) infinite}
+.ld-found{animation:ld-found var(--t) infinite}
+.ld-tap-a{animation:ld-tap-a var(--t) infinite}.ld-tap-b{animation:ld-tap-b var(--t) infinite}
+.ld-cart-b{animation:ld-sent var(--t) infinite}
+.ld-toast{animation:ld-toast var(--t) var(--ease) infinite}
+.ld-order-new{animation:ld-row var(--t) var(--ease) infinite}
+.ld-order-new .new{animation:ld-c-new var(--t) infinite}.ld-order-new .prep{animation:ld-c-prep var(--t) infinite}.ld-order-new .ready{animation:ld-c-ready var(--t) infinite}.ld-order-new .paid{animation:ld-c-paid var(--t) infinite}
+.ld-rev-a{animation:ld-swap-a var(--t) infinite}.ld-rev-b{animation:ld-swap-b var(--t) infinite}
+.ld-act-a{animation:ld-act-a var(--t) infinite}.ld-act-b{animation:ld-act-b var(--t) infinite}
+.ld-progress i{animation:ld-progress var(--t) linear infinite}
+.ld-st-a{animation:ld-st-a var(--t) infinite}.ld-st-b{animation:ld-st-b var(--t) infinite}
+.ld-pay-b{animation:ld-paid var(--t) infinite}.ld-stamp-new{animation:ld-stamp var(--t) infinite}.ld-stamp-note{animation:ld-note var(--t) infinite}
+
+/* Phone screens and the matching step */
+@keyframes ld-q1{0%,23%{opacity:1;transform:none}25%,98%{opacity:0;transform:translateX(-6%)}100%{opacity:1;transform:none}}
+@keyframes ld-q2{0%,23%{opacity:0;transform:translateX(6%)}25%,48%{opacity:1;transform:none}50%,100%{opacity:0;transform:translateX(-6%)}}
+@keyframes ld-q3{0%,48%{opacity:0;transform:translateX(6%)}50%,73%{opacity:1;transform:none}75%,100%{opacity:0;transform:translateX(-6%)}}
+@keyframes ld-q4{0%,73%{opacity:0;transform:translateX(6%)}75%,98%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-6%)}}
+@keyframes ld-on1{0%,24%{background:#ffffff14}25.5%,98.5%{background:#fff0}100%{background:#ffffff14}}
+@keyframes ld-on2{0%,24%{background:#fff0}25.5%,49%{background:#ffffff14}50.5%,100%{background:#fff0}}
+@keyframes ld-on3{0%,49%{background:#fff0}50.5%,74%{background:#ffffff14}75.5%,100%{background:#fff0}}
+@keyframes ld-on4{0%,74%{background:#fff0}75.5%,98.5%{background:#ffffff14}100%{background:#fff0}}
+@keyframes ld-ico1{0%,24%{background:#f4ae1f;color:#112b3e}25.5%,98.5%{background:#ffffff0f;color:#8fa6b8}100%{background:#f4ae1f;color:#112b3e}}
+@keyframes ld-ico2{0%,24%{background:#ffffff0f;color:#8fa6b8}25.5%,49%{background:#f4ae1f;color:#112b3e}50.5%,100%{background:#ffffff0f;color:#8fa6b8}}
+@keyframes ld-ico3{0%,49%{background:#ffffff0f;color:#8fa6b8}50.5%,74%{background:#f4ae1f;color:#112b3e}75.5%,100%{background:#ffffff0f;color:#8fa6b8}}
+@keyframes ld-ico4{0%,74%{background:#ffffff0f;color:#8fa6b8}75.5%,98.5%{background:#f4ae1f;color:#112b3e}100%{background:#ffffff0f;color:#8fa6b8}}
+@keyframes ld-bar1{0%{width:0}25%{width:100%}25.01%,100%{width:0}}
+@keyframes ld-bar2{0%,25%{width:0}50%{width:100%}50.01%,100%{width:0}}
+@keyframes ld-bar3{0%,50%{width:0}75%{width:100%}75.01%,100%{width:0}}
+@keyframes ld-bar4{0%,75%{width:0}100%{width:100%}}
+
+/* Step 1: the table is found */
+@keyframes ld-found{0%,12%{opacity:0;transform:translateY(30%)}15%,24%{opacity:1;transform:none}25%,100%{opacity:0}}
+/* Step 2: two dishes tapped, order placed, it lands on the dashboard */
+@keyframes ld-tap-a{0%,29%{background:#eef3f7;color:#18364a;transform:none}30%{transform:scale(1.35)}31.5%,100%{background:#f4ae1f;color:#112b3e;transform:none}}
+@keyframes ld-tap-b{0%,34%{background:#eef3f7;color:#18364a;transform:none}35%{transform:scale(1.35)}36.5%,100%{background:#f4ae1f;color:#112b3e;transform:none}}
+@keyframes ld-sent{0%,41%{opacity:0}42.5%,100%{opacity:1}}
+@keyframes ld-toast{0%,42.5%{opacity:0;transform:translateY(22%) scale(.96)}45%,58%{opacity:1;transform:none}61%,100%{opacity:0;transform:translateY(-14%)}}
+@keyframes ld-row{0%,43%{opacity:0;transform:translateY(-40%);box-shadow:0 0 0 0 #f4ae1f00}45.5%{opacity:1;transform:none;box-shadow:0 0 0 .5cqw #f4ae1f66}52%,97%{opacity:1;transform:none;box-shadow:0 0 0 0 #f4ae1f00}100%{opacity:0}}
+@keyframes ld-act-a{0%,44%{opacity:1}45%,87%{opacity:0}88%,100%{opacity:1}}
+@keyframes ld-act-b{0%,44%{opacity:0}45%,87%{opacity:1}88%,100%{opacity:0}}
+/* Step 3: the kitchen moves it along */
+@keyframes ld-c-new{0%,54%{opacity:1}55%,100%{opacity:0}}
+@keyframes ld-c-prep{0%,54%{opacity:0}55%,69%{opacity:1}70%,100%{opacity:0}}
+@keyframes ld-c-ready{0%,69%{opacity:0}70%,86%{opacity:1}87%,100%{opacity:0}}
+@keyframes ld-c-paid{0%,86%{opacity:0}87%,100%{opacity:1}}
+@keyframes ld-progress{0%,50%{width:6%}70%{width:100%}100%{width:100%}}
+@keyframes ld-st-a{0%,69%{opacity:1}70%,100%{opacity:0}}
+@keyframes ld-st-b{0%,69%{opacity:0}70%,100%{opacity:1}}
+/* Step 4: paid, a stamp, and the day's sales go up */
+@keyframes ld-paid{0%,84%{opacity:0}86%,100%{opacity:1}}
+@keyframes ld-stamp{0%,87%{background:#0000;border-color:#cfdbe4;transform:none}89%{transform:scale(1.3)}90%,100%{background:#f4ae1f;border-color:#f4ae1f;transform:none}}
+@keyframes ld-note{0%,88%{opacity:0}90%,100%{opacity:1}}
+@keyframes ld-swap-a{0%,86%{opacity:1;transform:none}87.5%,100%{opacity:0;transform:translateY(-40%)}}
+@keyframes ld-swap-b{0%,86%{opacity:0;transform:translateY(40%)}87.5%,100%{opacity:1;transform:none}}
+@keyframes ld-scan{from{top:10%}to{top:86%}}
+@keyframes ld-blink{50%{opacity:.35}}
+
+/* Less motion: one still frame, the order on its way to the kitchen. */
+@media(prefers-reduced-motion:reduce){
+  .ld *,.ld *:before{animation:none!important}
+  .ld-s2,.ld-cart-b,.ld-toast,.ld-order-new,.ld-act-b{opacity:1}
+  .ld-act-a,.ld-rev-b{opacity:0}
+  .ld-step-2{background:#ffffff14}.ld-step-2 .ld-step-ico{background:#f4ae1f;color:#112b3e}
+  .ld-tap-a,.ld-tap-b{background:#f4ae1f;color:#112b3e}
+}

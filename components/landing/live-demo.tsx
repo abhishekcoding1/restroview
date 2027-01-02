@@ -1,0 +1,93 @@
+import { BellRing, Check, ChefHat, ClipboardList, Coffee, Gift, Grid2X2, Pizza, Receipt, Sandwich, ScanLine, Utensils, Wallet } from "lucide-react";
+import { BrandIcon } from "@/components/brand/brand-mark";
+import { QrSvg } from "./art";
+
+/** The four steps the demo plays, in order. Each one owns a quarter of the loop (styles/marketing/live-demo.css). */
+const STEPS = [
+  { icon: ScanLine, title: "Guest scans the table QR", text: "Your menu opens on their phone. No app." },
+  { icon: Utensils, title: "Orders from the table", text: "The order reaches you with the table number." },
+  { icon: ChefHat, title: "Kitchen cooks it", text: "New, preparing, ready: everyone sees it live." },
+  { icon: Wallet, title: "Pays and earns a stamp", text: "At the counter or by UPI. Regulars come back." },
+];
+
+/**
+ * The hero's working demo: a guest's phone and the restaurant's dashboard playing one order from scan to
+ * payment, with the steps listed beside them. Pure CSS, so it plays before any script loads; people who
+ * prefer less motion see one still frame.
+ */
+export default function LiveDemo({ link }: { link: string }) {
+  return (
+    <div className="ld" role="img" aria-label="How RestroView works: a guest scans the table QR code, orders from their phone, the order appears on your dashboard while the kitchen cooks it, and the guest pays and earns a visit stamp.">
+      <div className="ld-stage">
+      <div className="ld-dash" aria-hidden="true">
+        <div className="ld-dash-top"><span className="ld-dots"><i /><i /><i /></span><span>Your dashboard</span></div>
+        <div className="ld-dash-shell">
+          <div className="ld-dash-side">
+            <div className="ld-dash-brand"><BrandIcon size={16} /></div>
+            {[Grid2X2, ClipboardList, Utensils, Receipt, Gift].map((Icon, i) => <span key={i} className={i === 1 ? "on" : ""}><Icon /></span>)}
+          </div>
+          <div className="ld-dash-body">
+            <div className="ld-dash-head"><div><b>Live orders</b><small>The Urban Café</small></div><span className="ld-live"><i /> Live</span></div>
+            <div className="ld-metrics">
+              <div><small>Today&apos;s sales</small><strong><span className="ld-rev-a">₹8,450</span><span className="ld-rev-b">₹8,818</span></strong></div>
+              <div><small>Active orders</small><strong><span className="ld-act-a">05</span><span className="ld-act-b">06</span></strong></div>
+            </div>
+            <div className="ld-orders">
+              <div className="ld-order ld-order-new">
+                <b>Table 05</b><span>Margherita, Cold Coffee</span>
+                <em className="ld-chip"><i className="new">New</i><i className="prep">Preparing</i><i className="ready">Ready</i><i className="paid">Paid</i></em>
+              </div>
+              <div className="ld-order"><b>Table 02</b><span>2× Classic Burger</span><em className="ld-chip static"><i className="prep">Preparing</i></em></div>
+              <div className="ld-order"><b>Table 08</b><span>Paneer Tikka</span><em className="ld-chip static"><i className="ready">Ready</i></em></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="ld-phone" aria-hidden="true">
+        <div className="ld-notch" />
+        <div className="ld-screen ld-s1">
+          <small className="ld-screen-label">Scan to order</small>
+          <div className="ld-viewfinder"><QrSvg value={link} /><i className="ld-scanline" /></div>
+          <span className="ld-found"><Check /> Table 05 · The Urban Café</span>
+        </div>
+        <div className="ld-screen ld-s2">
+          <div className="ld-menu-head"><span><Utensils /></span><div><b>The Urban Café</b><small>Table 05</small></div></div>
+          <b className="ld-menu-title">What are you craving?</b>
+          {([[Pizza, "Margherita", "₹249", "a"], [Sandwich, "Classic Burger", "₹149", ""], [Coffee, "Cold Coffee", "₹119", "b"]] as const).map(([Icon, n, p, tap]) => (
+            <div key={n} className="ld-food"><span className="ld-food-ico"><Icon /></span><div><b>{n}</b><small>{p}</small></div><i className={tap ? "ld-tap-" + tap : ""}>+</i></div>
+          ))}
+          <div className="ld-cart"><span className="ld-cart-a">Place order · ₹368</span><span className="ld-cart-b"><Check /> Order sent</span></div>
+        </div>
+        <div className="ld-screen ld-s3">
+          <span className="ld-status-ico"><ChefHat /></span>
+          <b className="ld-status-title"><span className="ld-st-a">Being prepared</span><span className="ld-st-b">Ready to serve</span></b>
+          <small className="ld-status-sub">Table 05 · 2 items</small>
+          <div className="ld-progress"><i /></div>
+        </div>
+        <div className="ld-screen ld-s4">
+          <b className="ld-bill-title">Your bill</b>
+          <div className="ld-bill-row"><span>Margherita</span><span>₹249</span></div>
+          <div className="ld-bill-row"><span>Cold Coffee</span><span>₹119</span></div>
+          <div className="ld-bill-row total"><span>Total</span><span>₹368</span></div>
+          <div className="ld-pay"><span className="ld-pay-a">Pay ₹368</span><span className="ld-pay-b"><Check /> Paid</span></div>
+          <div className="ld-stamps"><i /><i /><i /><i className="ld-stamp-new" /><i /></div>
+          <small className="ld-stamp-note">+1 visit stamp</small>
+        </div>
+      </div>
+
+      <div className="ld-toast" aria-hidden="true"><span><BellRing /></span><div><b>New order · Table 05</b><small>Sent to the kitchen</small></div></div>
+      </div>
+
+      <ol className="ld-steps" aria-hidden="true">
+        {STEPS.map(({ icon: Icon, title, text }, i) => (
+          <li key={title} className={"ld-step ld-step-" + (i + 1)}>
+            <span className="ld-step-ico"><Icon /></span>
+            <div><b>{title}</b><small>{text}</small></div>
+            <i className="ld-step-bar" />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

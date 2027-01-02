@@ -13,38 +13,6 @@ export function QrSvg({ value, className = "", color = "#0b2a43" }: { value: str
   );
 }
 
-/** Table tent card: the QR a guest scans at the table. */
-export function TableTent({ link }: { link: string }) {
-  return (
-    <div className="lx-tent" aria-hidden="true">
-      <div className="lx-tent-card">
-        <span className="lx-tent-top">Table 05</span>
-        <div className="lx-tent-qr"><QrSvg value={link} /><i className="lx-tent-beam" /></div>
-        <b>Scan to order</b>
-      </div>
-      <div className="lx-tent-base" />
-    </div>
-  );
-}
-
-/** The gold route: table QR → guest phone → kitchen dashboard. Drawn in a 100×100 box that stretches with the stage. */
-/**
- * The order's route, drawn in the hero stage's own 680 × 560 space: from the table QR card, through the
- * open gap under the dashboard, to the guest phone's "Place order" button. It never crosses a card.
- */
-export function FlowLine() {
-  const route = "M172 436 C 238 478, 400 480, 492 420";
-  return (
-    <svg className="lx-flow" viewBox="0 0 680 560" aria-hidden="true">
-      <path d={route} className="lx-flow-track" />
-      <path d={route} className="lx-flow-run" pathLength={100} />
-      <circle cx="172" cy="436" r="4" className="lx-flow-end" />
-      <circle cx="492" cy="420" r="4" className="lx-flow-end" />
-      <path d={route} className="lx-flow-dot" pathLength={100} />
-    </svg>
-  );
-}
-
 /* ---------- How-it-works illustrations (220 × 150) ---------- */
 
 export function ScanArt() {

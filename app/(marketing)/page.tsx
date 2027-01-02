@@ -1,13 +1,13 @@
-import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Wallet, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, BellRing, Pizza, Sandwich, Coffee, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck} from "lucide-react";
+import {ScanLine, ClipboardList, Grid2X2, Utensils, Receipt, Gift, Users, CheckCircle2, Store, Settings, CircleCheck, ShieldCheck, ArrowRight, Boxes, Palette, QrCode, Rocket, Sparkles, CalendarCheck} from "lucide-react";
 import {getUser} from "@/lib/account/auth";
 import {loadPricing} from "@/lib/account/business-access";
 import {FEATURE_INFO,type FeatureKey} from "@/lib/core/model";
 import {inr,trialLabel} from "@/lib/billing/pricing";
-import {BrandIcon} from "@/components/brand/brand-mark";
 import {MarketingHeader,MarketingFooter} from "@/components/layout/marketing-shell";
 import Workspace from "@/components/workspace/workspace";
-import {HeroStage,LiveRegions} from "@/components/landing/motion";
-import {BillArt,FlowLine,KitchenArt,QrSvg,ScanArt,TableTent} from "@/components/landing/art";
+import {LiveRegions} from "@/components/landing/motion";
+import LiveDemo from "@/components/landing/live-demo";
+import {BillArt,KitchenArt,QrSvg,ScanArt} from "@/components/landing/art";
 import JsonLd from "@/components/seo/json-ld";
 import {freePlanOf,homeFaqs} from "@/lib/seo/faqs";
 import FaqSection from "@/components/layout/faq-section";
@@ -16,6 +16,7 @@ import {faqSchema,graph,organizationSchema,softwareSchema,websiteSchema} from "@
 import type {Metadata} from "next";
 import "@/styles/marketing/landing.css";
 import "@/styles/marketing/landing-3d.css";
+import "@/styles/marketing/live-demo.css";
 export const dynamic = "force-dynamic";
 
 /** Static on purpose so it lands in <head>. A guest's table menu (/?t=…) is kept out of search by robots.txt and an X-Robots-Tag header (worker/index.ts). */
@@ -23,19 +24,6 @@ export const metadata:Metadata={alternates:{canonical:"/"}};
 
 /** QR codes on this page open the live site, so a curious visitor can scan them. */
 const DEMO_LINK = SITE_URL+"/";
-
-/** The hero scene: table QR, the guest's phone and the kitchen dashboard, linked by the order's route. */
-function Scene(){return <HeroStage><div className="lx-scene">
- <div className="lx-dash" aria-hidden="true"><div className="lx-dash-top"><span className="lx-dots"><i/><i/><i/></span><span>RestroView workspace</span><em>DEMO</em></div>
-  <div className="lx-dash-shell"><div className="lx-dash-side"><div className="lx-dash-brand"><BrandIcon size={18}/><b>Restro<span>View</span></b></div>{[[Grid2X2,'Overview'],[ClipboardList,'Live orders'],[Utensils,'Menu'],[Grid2X2,'Tables'],[Receipt,'Billing'],[Gift,'Loyalty']].map(([Icon,label]:any)=><div key={label} className={label==='Live orders'?'sel':''}><Icon size={13}/>{label}</div>)}</div>
-  <div className="lx-dash-body"><div className="lx-dash-head"><div><h3>Live orders</h3><p>The Urban Café</p></div><span><i/> Live</span></div>
-   <div className="lx-dash-metrics"><div><Wallet size={14}/><small>Today&apos;s revenue</small><strong>₹8,450</strong></div><div><ClipboardList size={14}/><small>Active orders</small><strong>06</strong></div><div><Grid2X2 size={14}/><small>Tables in use</small><strong>8/12</strong></div></div>
-   <div className="lx-dash-orders"><div className="lx-dash-new"><b>Table 05</b><span>1× Cold Coffee, 1× Margherita</span><em className="new">New</em></div>{[{t:'Table 02',i:'2× Margherita Pizza',s:'Preparing'},{t:'Table 08',i:'2× Classic Burger',s:'Ready'}].map(o=><div key={o.t}><b>{o.t}</b><span>{o.i}</span><em className={o.s.toLowerCase()}>{o.s}</em></div>)}</div></div></div></div>
- <div className="lx-phone" aria-hidden="true"><div className="lx-phone-notch"/><div className="lx-phone-brand"><span><Utensils size={16}/></span><div><b>The Urban Café</b><small>Table 05</small></div></div><h4>What are you craving?</h4><div className="lx-phone-chips"><span>All</span><span>Pizza</span><span>Drinks</span></div>{([[Pizza,'Margherita','₹249'],[Sandwich,'Classic Burger','₹149'],[Coffee,'Cold Coffee','₹119']] as const).map(([Icon,n,p])=><div className="lx-phone-food" key={n}><span className="lx-food"><Icon size={15}/></span><div><b>{n}</b><small>{p}</small></div><i>+</i></div>)}<div className="lx-phone-cta">Place order <b>₹368</b></div></div>
- <TableTent link={DEMO_LINK}/>
- <FlowLine/>
- <div className="lx-toast" aria-hidden="true"><span><BellRing size={19}/></span><div><b>New order · Table 05</b><small>Sent to the kitchen</small></div></div>
-</div></HeroStage>}
 
 const steps=[
  {art:ScanArt,title:"Scan the table QR",description:"Diners open your branded menu on their own phone, without downloading an app."},
@@ -49,7 +37,7 @@ const MOD_ICONS:Record<FeatureKey,typeof Gift>={ordering:ClipboardList,billing:R
 function TrialSection({days,features,from,cta}:{days:number,features:FeatureKey[],from:number,cta:string}){
  const label=trialLabel(days),month=days===30||days===31;
  return <section id="free-trial" className="lx-section lx-trial"><div className="landing-wrap"><div className="lx-trial-card">
-  <div className="lx-trial-copy"><span className="lx-trial-kicker"><Gift size={15}/> FREE TRIAL</span><h2>{month?<>Your first month<br/>is on us.</>:<>Try it free<br/>for {label}.</>}</h2><p>Sign up and your restaurant is live in minutes, with every feature switched on. No payment details, no approval wait. Pick a plan only when you are sure.</p>
+  <div className="lx-trial-copy"><h2>{month?<>Your first month<br/>is on us.</>:<>Try it free<br/>for {label}.</>}</h2><p>Sign up and your restaurant is live in minutes, with every feature switched on. No payment details, no approval wait. Pick a plan only when you are sure.</p>
    <a className="lx-btn-gold" href={cta}>{month?'Start my free month':'Start my free trial'}<ArrowRight size={18}/></a>
    <ul className="lx-trial-mods" aria-label="Included in the free trial">{features.map(k=>{const Icon=MOD_ICONS[k];return <li key={k}><Icon size={15}/>{FEATURE_INFO[k].name}</li>})}</ul></div>
   <ol className="lx-trial-line" data-live>
@@ -74,8 +62,8 @@ export default async function Landing({searchParams}:{searchParams:Promise<{t?:s
   <MarketingHeader signedIn={!!user} superAdmin={admin}/>
   <LiveRegions/>
   <main className="landing-main">
-  <section className="lx-hero"><div className="lx-hero-bg" aria-hidden="true"><div className="lx-floor"/><div className="lx-glow"/></div>
-   <div className="landing-wrap lx-hero-grid"><div className="lx-hero-copy">{trial&&<a className="lx-trial-pill" href="#free-trial"><span className="lx-trial-tag"><Gift size={14}/>{trialName} free</span><span className="lx-trial-text">Every feature included</span><ArrowRight size={15}/></a>}<h1>Great food.<br/><span>Smarter service.</span><br/>Happier guests.</h1><p>One digital workspace for QR menus, table orders, kitchen staff, billing and loyalty, made for restaurants, cafés and dhabas in Batala, Amritsar and across India. Let guests scan and order while you focus on serving.</p><div className="lx-hero-actions"><a className="lx-btn-gold" href={destination}>{user?"Open your dashboard":trial?"Start free for "+trialName:"Create your restaurant"}<ArrowRight size={18}/></a><a className="lx-btn-ghost" href="#how-it-works">See how it works</a></div><div className="lx-hero-note"><CheckCircle2 size={16}/> {trial?<>No card needed <span/> Live in minutes <span/> No auto-charge</>:<>Browser-based ordering <span/> Separate restaurant workspaces</>}</div></div><Scene/></div>
+  <section className="lx-hero"><div className="lx-hero-bg" aria-hidden="true"><div className="lx-glow"/></div>
+   <div className="landing-wrap lx-hero-grid"><div className="lx-hero-copy">{trial&&<a className="lx-trial-pill" href="#free-trial"><span className="lx-trial-tag"><Gift size={14}/>{trialName} free</span><span className="lx-trial-text">Every feature included</span><ArrowRight size={15}/></a>}<h1>Great food.<br/><span>Smarter service.</span><br/>Happier guests.</h1><p>One digital workspace for QR menus, table orders, kitchen staff, billing and loyalty, made for restaurants, cafés and dhabas in Batala, Amritsar and across India. Let guests scan and order while you focus on serving.</p><div className="lx-hero-actions"><a className="lx-btn-gold" href={destination}>{user?"Open your dashboard":trial?"Start free for "+trialName:"Create your restaurant"}<ArrowRight size={18}/></a><a className="lx-btn-ghost" href="#how-it-works">See how it works</a></div><div className="lx-hero-note"><CheckCircle2 size={16}/> {trial?<>No card needed <span/> Live in minutes <span/> No auto-charge</>:<>Browser-based ordering <span/> Separate restaurant workspaces</>}</div></div><LiveDemo link={DEMO_LINK}/></div>
    <div className="landing-wrap"><div className="lx-strip">{[[ScanLine,'Table QR codes'],[ClipboardList,'Live orders'],[Receipt,'Automatic billing'],[Boxes,'Inventory & recipes']].map(([Icon,label]:any)=><div key={label}><Icon size={20}/><b>{label}</b></div>)}</div></div>
   </section>
 
