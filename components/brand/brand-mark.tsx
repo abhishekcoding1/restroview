@@ -1,21 +1,19 @@
 export const LOGO_SRC = "/brand/logo-icon.png";
 
-/** The RestroView app icon: the cloche and dashboard on a navy tile. */
+/** The RestroView app icon (3D tile), the same picture as the favicon. */
 export function BrandIcon({ size = 40, className = "" }: { size?: number; className?: string }) {
-  return <img src={LOGO_SRC} alt="" aria-hidden="true" width={size} height={size} className={("rv-icon " + className).trim()} />;
+  return <img src={LOGO_SRC} alt="" aria-hidden="true" width={size} height={Math.round(size * 278 / 288)} className={("rv-icon " + className).trim()} />;
 }
 
 /**
- * The RestroView logo: the cloche and dashboard mark beside the chef-hat "Restroview" wordmark.
- * tone="dark" is the white version for navy backgrounds. mark={false} shows only the wordmark.
- * Sizes come from CSS (--logo-h on .rv-logo); the link around it carries the accessible name.
+ * The RestroView logo exactly as the owner supplied it: cloche and dashboard on top, "Restroview" and the
+ * tagline below, in its own navy and gold. On navy backgrounds (tone="dark") it sits on a white card so
+ * its colours never change. Height comes from CSS (--logo-h on .rv-logo).
  */
-export function BrandLogo({ tone = "light", mark = true }: { tone?: "light" | "dark"; mark?: boolean }) {
-  const sfx = tone === "dark" ? "-dark" : "";
+export function BrandLogo({ tone = "light" }: { tone?: "light" | "dark" }) {
   return (
-    <span className={"rv-logo" + (mark ? "" : " rv-logo-wordonly")}>
-      {mark && <img className="rv-logo-mark" src={`/brand/logo-mark${sfx}.png`} alt="" aria-hidden="true" width={465} height={216} />}
-      <img className="rv-logo-word" src={`/brand/logo-word${sfx}.png`} alt="RestroView" width={691} height={144} />
+    <span className={"rv-logo" + (tone === "dark" ? " rv-logo-card" : "")}>
+      <img src="/brand/logo-full.png" alt="RestroView" width={1000} height={538} />
     </span>
   );
 }
@@ -24,7 +22,7 @@ export function BrandLogo({ tone = "light", mark = true }: { tone?: "light" | "d
 export function BrandLoader({ size = 84, label = "Loading" }: { size?: number; label?: string }) {
   return (
     <div className="rv-loader" role="status" aria-label={label}>
-      <div className="rv-loader-icon" style={{ width: size, height: size }}>
+      <div className="rv-loader-icon" style={{ width: size, height: Math.round(size * 278 / 288) }}>
         <img src={LOGO_SRC} alt="" />
         <i className="rv-scan" />
         <i className="rv-shine" />

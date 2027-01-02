@@ -4,6 +4,7 @@ import { getUser, resetLinkUser } from "@/lib/account/auth";
 import { homePath } from "@/lib/account/business-access";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-shell";
 import RecoveryForm from "./recovery-form";
+import { BrandLogo } from "@/components/brand/brand-mark";
 import "@/styles/marketing/landing.css";
 import "@/styles/app/account.css";
 
@@ -29,7 +30,7 @@ export default async function RecoveryScreen({ mode, token = "" }: { mode: "forg
           <section className="account-illustration is-login">
             <div className="account-glow" />
             <div className="account-illo-content">
-              <img src="/brand/logo-mark-dark.png" alt="" aria-hidden="true" width={465} height={216} className="account-logo-img" />
+              <span className="account-logo-img"><BrandLogo tone="dark" /></span>
               <h2>{reset ? <>A fresh start, <span>in a minute.</span></> : <>Locked out? <span>We&apos;ll get you back in.</span></>}</h2>
               <p className="account-lead">{reset ? "Pick a new password. Every other device is signed out, so only you can get in." : "Nobody at RestroView can see your password. Here is how resetting it works."}</p>
               <ol className="account-journey">
