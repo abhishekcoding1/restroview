@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, CalendarCheck, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
-  Phone, Puzzle, QrCode as QrIcon, Receipt, Rocket, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
+  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, Check, CheckCircle2, ClipboardList, Clock3, CreditCard, Crown, Gift, Globe, Grid2X2, LayoutDashboard, Minus, Palette,
+  Phone, Puzzle, QrCode as QrIcon, Receipt, ScanLine, Smartphone, Sparkles, Store, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { freePlanOf, pricingFaqs } from "@/lib/seo/faqs";
 import FaqSection from "@/components/layout/faq-section";
@@ -202,7 +202,6 @@ export default function PricingView({ published, plans, addons, services, trial,
     return (
       <section className="pricing-hero pricing-soon">
         <div className="landing-wrap">
-          <span className="pricing-kicker"><Sparkles size={15} /> PRICING</span>
           <h1>Plans are coming soon</h1>
           <p>We&apos;re finalising simple monthly plans for restaurants and cafés. {trial.enabled ? `Create your account today and use every feature free for ${trialName}.` : "You can create your account and set up your restaurant today."}</p>
           {viewer === "guest" && <a className="landing-primary huge" href="/signup">Create your account</a>}
@@ -216,8 +215,7 @@ export default function PricingView({ published, plans, addons, services, trial,
     <>
       <section className="pricing-hero">
         <div className="landing-wrap">
-          <span className="pricing-kicker"><Sparkles size={15} /> PRICING</span>
-          <h1>{trial.enabled ? <>Start free. <span>Pick a plan later.</span></> : <>Pick the plan that fits <span>your restaurant.</span></>}</h1>
+          <h1>{trial.enabled ? "Start free. Pick a plan later." : "Pick the plan that fits your restaurant."}</h1>
           <p>{trial.enabled ? `Use every feature free for ${trialName}. Then choose a plan: each includes your digital menu, table QR codes, dashboard and counter payments.` : "Every plan includes your digital menu, table QR codes, dashboard and counter payments. Upgrade anytime, and add only the extras you need."}</p>
           {offersYearly && (
             <div className="cycle-toggle" role="radiogroup" aria-label="Billing period">
@@ -241,29 +239,13 @@ export default function PricingView({ published, plans, addons, services, trial,
       </section>
 
       {trial.enabled && (
-        <section className="landing-wrap trial-band" aria-label="Free trial">
-          <div className="trial-band-card">
-            <div className="trial-band-badge" aria-hidden="true"><b>{trial.days === 30 || trial.days === 31 ? "1" : trial.days}</b><span>{trial.days === 30 || trial.days === 31 ? "month" : "days"}</span><em>FREE</em></div>
-            <div className="trial-band-copy">
-              <span className="pricing-kicker"><Gift size={14} /> FREE TRIAL</span>
-              <h2>Try everything free for {trialName}.</h2>
-              <p>No payment to start. Your restaurant goes live the moment you sign up, with every feature switched on. When the trial ends, pick the plan that suits you.</p>
-              <ul className="trial-band-mods">{trial.features.slice(0, 8).map((k) => { const Icon = ICONS[k]; return <li key={k}><Icon size={14} /> {FEATURE_INFO[k].name}</li>; })}</ul>
-            </div>
-            <ol className="trial-band-steps">
-              <li><span><Rocket size={17} /></span><div><b>Today</b><small>Sign up and set up your menu and tables</small></div></li>
-              <li><span><Sparkles size={17} /></span><div><b>{trialName} free</b><small>Take orders with every feature on</small></div></li>
-              <li><span><CalendarCheck size={17} /></span><div><b>Then choose a plan</b><small>{Number.isFinite(fromPrice) ? `From ${inr(fromPrice)}/month. Your data stays.` : "Your data stays."}</small></div></li>
-            </ol>
-            {/* Owners who already have a plan get no footer: an empty bar only adds a stray line. */}
-            {(viewer !== "owner" || (shop?.trial && shop.status === "Active")) && <div className="trial-band-cta">
-              {viewer === "guest" && <a className="plan-cta upgrade" href="/signup">Start my free {trialName === "1 month" ? "month" : "trial"} <ArrowRight size={16} /></a>}
-              {viewer === "admin" && <a className="plan-cta ghost" href="/admin">Edit the free trial</a>}
-              {viewer === "owner" && <span className="trial-band-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
-              {viewer === "guest" && <small>No card. No approval wait.</small>}
-            </div>}
-          </div>
-        </section>
+        <section className="landing-wrap" aria-label="Free trial"><div className="trial-strip">
+          <span className="trial-strip-icon" aria-hidden="true"><Gift size={20} /></span>
+          <p><b>Try everything free for {trialName}.</b> No payment to start and every feature is on. Then pick a plan{Number.isFinite(fromPrice) ? `, from ${inr(fromPrice)}/month` : ""}; your data stays.</p>
+          {viewer === "guest" && <a className="trial-strip-cta" href="/signup">Start my free {trialName === "1 month" ? "month" : "trial"} <ArrowRight size={16} /></a>}
+          {viewer === "admin" && <a className="trial-strip-link" href="/admin">Edit the free trial</a>}
+          {viewer === "owner" && shop?.trial && shop.status === "Active" && <span className="trial-strip-left"><b>{trialDaysLeft}</b> day{trialDaysLeft === 1 ? "" : "s"} left</span>}
+        </div></section>
       )}
 
       <section className="landing-wrap pricing-grid" style={{ ["--cols" as string]: Math.min(plans.length, 4) }}>
@@ -312,7 +294,6 @@ export default function PricingView({ published, plans, addons, services, trial,
       {moduleAddons.length > 0 && (
         <section id="addons" className="landing-wrap pricing-addons">
           <div className="pricing-section-head">
-            <span className="pricing-kicker"><Puzzle size={14} /> ADD-ONS</span>
             <h2>Add only what you need</h2>
             <p>Need one more thing without moving up a plan? Add it on its own, billed monthly.{(() => { const all = plans.find((p) => moduleAddons.every((k) => p.features.includes(k))); return all ? ` ${all.name} already includes all of them.` : ""; })()}</p>
           </div>
@@ -360,7 +341,6 @@ export default function PricingView({ published, plans, addons, services, trial,
       {services.length > 0 && (
         <section id="services" className="landing-wrap pricing-services">
           <div className="pricing-section-head">
-            <span className="pricing-kicker"><Globe size={14} /> SERVICES</span>
             <h2>We build it for you</h2>
             <p>Done-for-you work by the RestroView team. Not part of any plan; paid once, separately.</p>
           </div>
