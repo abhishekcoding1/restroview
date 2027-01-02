@@ -94,6 +94,7 @@ migrations/                    D1 database schema, applied in order
 scripts/                       create-admin.mjs, push-keys.mjs
 docs/                          SEO.md (SEO file map, moving to your own domain)
 worker/index.ts                Worker entry: redirects, security and robots headers
+hostinger/                     the same app for Hostinger in PHP + MySQL (see below)
 ```
 
 Imports use the `@/` alias for the project root, e.g. `import { getUser } from "@/lib/account/auth"`.
@@ -171,6 +172,34 @@ npx wrangler secret put VAPID_PRIVATE_KEY  # paste the private key
 
 Put the new public key in `wrangler.jsonc` and deploy. For local testing, put both keys in `.dev.vars`. Without keys, alerts still work while the page is open. iPhones get push alerts only after the site is added to the Home Screen (iOS 16.4+).
 
+## Hostinger version (PHP + MySQL)
+
+The live site runs on Cloudflare. `hostinger/` is the same app for Hostinger's Premium web hosting: the server in plain PHP 8.1+, the database in MySQL/MariaDB, and the same React screens built into plain `.js`/`.css` files (Hostinger only serves them, no Node.js needed). Design, features, addresses and API are the same. One addition: every restaurant gets its own page at `<name>.your-domain` with an **Open dashboard** button; the owner sees the address in **Settings → Your web page**.
+
+```
+hostinger/
+  build.mjs               npm run build:hostinger: screens, prepared public pages, SEO tags
+  export-cloudflare.mjs   npm run export:hostinger: all Cloudflare data → backup-restroview-mysql.sql
+  frontend/               page entries, restaurant page styles, stand-ins that read data from PHP
+  public_html/            upload everything inside this folder to public_html on Hostinger
+    index.php .htaccess   router, redirects, security and robots headers
+    app/                  never served: api/, pages/, lib/, database/ (MySQL), config.sample.php
+```
+
+**Moving to Hostinger**
+
+1. hPanel → **Databases**: create a MySQL database and user. hPanel → **Advanced → PHP Configuration**: PHP 8.1 or newer with `pdo_mysql`, `openssl`, `curl` and `mbstring` on (the site says so if one is missing).
+2. Copy `hostinger/public_html/app/config.sample.php` to `config.php` and fill in the database, `SITE_URL`, `ROOT_DOMAIN`, the Razorpay keys and `VAPID_PRIVATE_KEY` (the same values as the Cloudflare secrets).
+3. `npm run build:hostinger`, then upload everything inside `hostinger/public_html` to `public_html` (File Manager or FTP).
+4. Restaurants' data: `npm run export:hostinger`, import `backup-restroview-mysql.sql` in hPanel → phpMyAdmin into the empty database, then delete the file (it holds customer data). Passwords keep working; everyone logs in once on the new domain and turns phone alerts on again. Without this step the tables are created on the first visit.
+5. Cloudflare DNS (the domain's nameservers on Cloudflare): `A @` and `A *` → your Hostinger IP, `CNAME www` → the domain, all proxied. In hPanel create a wildcard subdomain `*` pointing to `public_html` (or ask Hostinger support). SSL: Cloudflare **SSL/TLS → Full (strict)**, with a Cloudflare Origin Certificate for `domain` and `*.domain` installed in hPanel → SSL.
+6. Old links: set `SITE_URL` in `lib/seo/site.ts` to the new domain and run `npm run deploy` once. The workers.dev address then redirects every link, printed table QR codes included, to the new domain.
+7. Razorpay webhook URL: `https://your-domain/api/razorpay/webhook`.
+
+**Updates:** build and upload again. New files in `app/database` are applied on the first visit; the build stops if one would delete restaurant data.
+
+**Try it locally:** PHP 8.1+ and MySQL/MariaDB, `app/config.php` pointing at them, then `php -S 127.0.0.1:8080 app/cli/dev-router.php` from `hostinger/public_html`.
+
 ## SEO
 
 Public pages have titles, descriptions, canonical links, share previews and structured data; `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` are generated. Local pages: `/restaurant-software-batala`, `/restaurant-software-amritsar`, `/restaurant-software-gurdaspur` (the old `/restaurant-software-punjab` redirects home). The domain is set once in `lib/seo/site.ts`. See [docs/SEO.md](docs/SEO.md) for the file map, moving to your own domain, and the steps after going live.
@@ -187,6 +216,8 @@ Public pages have titles, descriptions, canonical links, share previews and stru
 | `npm run admin:create` | Create or reset the Super Admin (`-- --remote` for live) |
 | `npm run push:keys` | Generate Web Push (VAPID) keys |
 | `npm run db:migrate:local` / `db:migrate:remote` | Apply database migrations |
+| `npm run build:hostinger` | Build the Hostinger (PHP) upload in `hostinger/public_html` |
+| `npm run export:hostinger` | Copy all Cloudflare data into one MySQL file for Hostinger |
 | `npm run typecheck` / `npm run lint` | Code checks |
 
 ## Notes

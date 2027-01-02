@@ -5,7 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores(["dist/**", ".vinext/**", ".wrangler/**", "node_modules/**"]),
+  globalIgnores(["dist/**", ".vinext/**", ".wrangler/**", "node_modules/**", "hostinger/public_html/**"]),
   {
     rules: {
       // vinext serves full-page navigations; plain links and dynamic <img> logos are intentional.

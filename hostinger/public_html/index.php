@@ -7,6 +7,17 @@
  *   urban-cafe.restroview.in   that restaurant's own page (app/pages/restaurant-site.php)
  */
 
+// hPanel → Advanced → PHP Configuration: PHP 8.1 or newer with these extensions on.
+$missing = array_values(array_filter(['pdo_mysql', 'openssl', 'curl', 'mbstring'], fn ($e) => !extension_loaded($e)));
+if (PHP_VERSION_ID < 80100 || $missing) {
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'RestroView needs PHP 8.1 or newer (this server has ' . PHP_VERSION . ')'
+        . ($missing ? ' and these PHP extensions: ' . implode(', ', $missing) : '')
+        . ". Change it in hPanel → Advanced → PHP Configuration.\n";
+    exit;
+}
+
 require __DIR__ . '/app/bootstrap.php';
 
 /** API addresses and the file that answers each. */
