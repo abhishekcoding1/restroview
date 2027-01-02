@@ -24,6 +24,15 @@
 .lx-floor{position:absolute;left:-40%;right:-40%;top:52%;height:110%;background-image:linear-gradient(#f4ae1f24 1px,transparent 1px),linear-gradient(90deg,#f4ae1f24 1px,transparent 1px);background-size:72px 72px;transform:perspective(620px) rotateX(66deg);transform-origin:50% 0;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 55%,transparent 92%);mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 55%,transparent 92%);animation:lx-floor 9s linear infinite}
 @keyframes lx-floor{to{background-position:0 72px}}
 .lx-glow{position:absolute;inset:0;background:radial-gradient(ellipse 52% 60% at 76% 34%,#f4ae1f14,transparent 70%),radial-gradient(ellipse 45% 55% at 8% 0%,#2f5d7d40,transparent 70%),linear-gradient(180deg,#0b2a43 0%,#0a2740 60%,#071d2f 100%)}
+/* Hero background: two slow glows and a faint grid that a gold scanner light sweeps over. */
+.lx-orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;will-change:transform}
+.lx-orb.a{width:420px;height:420px;right:8%;top:6%;background:#f4ae1f2e;animation:lx-drift 18s ease-in-out infinite alternate}
+.lx-orb.b{width:520px;height:520px;left:-6%;bottom:-20%;background:#3b74a040;animation:lx-drift 22s ease-in-out -6s infinite alternate-reverse}
+.lx-scangrid{position:absolute;inset:0;overflow:hidden;background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 50% 85% at 74% 45%,#000 25%,transparent 80%);mask-image:radial-gradient(ellipse 50% 85% at 74% 45%,#000 25%,transparent 80%)}
+.lx-scangrid i{position:absolute;left:0;right:0;top:-30%;height:26%;background:linear-gradient(180deg,#f4ae1f00,#f4ae1f10 80%,#f4ae1f4d 99%,#f4ae1f00);animation:lx-sweep 9s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes lx-drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-60px,40px) scale(1.12)}}
+@keyframes lx-sweep{0%{top:-30%}70%,100%{top:110%}}
+@media(prefers-reduced-motion:reduce){.lx-orb,.lx-scangrid i{animation:none}.lx-scangrid i{display:none}}
 .lx-hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:40px;align-items:center}
 .lx-hero-copy{position:relative;z-index:2}
 .lx-hero-copy h1{font-size:clamp(44px,4.9vw,74px);font-weight:800;letter-spacing:-.04em;line-height:1.03;color:#fff;text-wrap:nowrap}

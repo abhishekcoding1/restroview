@@ -4,10 +4,10 @@ import { QrSvg } from "./art";
 
 /** The four steps the demo plays, in order. Each one owns a quarter of the loop (styles/marketing/live-demo.css). */
 const STEPS = [
-  { icon: ScanLine, title: "Guest scans the table QR", text: "Your menu opens on their phone. No app." },
-  { icon: Utensils, title: "Orders from the table", text: "The order reaches you with the table number." },
-  { icon: ChefHat, title: "Kitchen cooks it", text: "New, preparing, ready: everyone sees it live." },
-  { icon: Wallet, title: "Pays and earns a stamp", text: "At the counter or by UPI. Regulars come back." },
+  { icon: ScanLine, short: "Scan", title: "Guest scans the table QR.", text: "Your menu opens on their phone, no app needed." },
+  { icon: Utensils, short: "Order", title: "They order from the table.", text: "It reaches your dashboard with the table number." },
+  { icon: ChefHat, short: "Cook", title: "The kitchen cooks it.", text: "New, preparing, ready: everyone sees it live." },
+  { icon: Wallet, short: "Pay", title: "They pay and earn a stamp.", text: "At the counter or by UPI, so regulars come back." },
 ];
 
 /**
@@ -83,19 +83,22 @@ export default function LiveDemo({ link }: { link: string }) {
         </div>
       </div>
 
+      <div className="ld-packet" aria-hidden="true"><Check /> Table 05 · ₹368</div>
       <div className="ld-toast" aria-hidden="true"><span><BellRing /></span><div><b>New order · Table 05</b><small>Sent to the kitchen</small></div></div>
       <div className="ld-toast ld-toast-pay" aria-hidden="true"><span><Check /></span><div><b>₹368 received · UPI</b><small>Table 05 · straight to your bank</small></div></div>
       </div>
 
-      <ol className="ld-steps" aria-hidden="true">
-        {STEPS.map(({ icon: Icon, title, text }, i) => (
-          <li key={title} className={"ld-step ld-step-" + (i + 1)}>
-            <span className="ld-step-ico"><Icon /></span>
-            <div><b>{title}</b><small>{text}</small></div>
-            <i className="ld-step-bar" />
-          </li>
-        ))}
-      </ol>
+      <div className="ld-track" aria-hidden="true">
+        <i className="ld-track-line"><i /></i>
+        <ol>
+          {STEPS.map(({ icon: Icon, short }, i) => (
+            <li key={short} className={"ld-ts ld-ts-" + (i + 1)}><span><Icon /></span><b>{short}</b></li>
+          ))}
+        </ol>
+        <div className="ld-cap">
+          {STEPS.map(({ title, text }, i) => <p key={title} className={"ld-cap-" + (i + 1)}><b>{title}</b> {text}</p>)}
+        </div>
+      </div>
     </div>
   );
 }
