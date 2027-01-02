@@ -221,3 +221,32 @@
 .trial-editor-quick button.on{background:#18364a;border-color:#18364a;color:#fff}
 .trial-editor-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
 .admin-account{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}.admin-account .password-card{margin-top:0}
+/* ---------- Phones: nothing wider than the screen ---------- */
+.plat-brand>.rv-logo{display:inline-flex;width:auto;height:auto;border-radius:0;background:none}
+.request-card>*,.pricing-publish>*,.feature-layout>*{min-width:0}
+.pricing-publish>div:nth-child(2){min-width:0}
+@media(max-width:900px){
+  .admin-side .rv-logo{--logo-h:58px}
+  .admin-side>.plat-brand{min-width:0;align-self:center}
+  .feature-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+  .request-card{grid-template-columns:44px minmax(0,1fr);gap:10px 12px;padding:14px}
+  .request-main,.request-plan,.request-time,.request-amount{grid-column:2}
+  .request-amount{grid-row:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+  .request-amount small{white-space:normal;margin-top:0}
+  .request-actions{grid-column:1/-1;flex-wrap:wrap}
+  .request-actions>button{flex:1 1 130px;justify-content:center}
+  .pricing-publish{gap:12px 14px;padding:18px}
+  .pricing-publish>div:nth-child(2){flex:1 1 calc(100% - 62px)}
+  .pricing-publish p{white-space:normal;overflow-wrap:anywhere}
+  .pricing-savebar{flex-wrap:wrap;padding:12px;gap:8px}
+  .pricing-savebar span{flex:1 1 100%}
+  .pricing-savebar button{flex:1 1 0;min-width:0;white-space:normal;justify-content:center}
+}
+@media(max-width:640px){
+  .platform .tablewrap th,.platform .tablewrap td{white-space:nowrap}
+}
+@media(max-width:520px){
+  .platform .formrow{grid-template-columns:minmax(0,1fr)}
+}
